@@ -9,6 +9,7 @@ import { coinLabel, isBiddable, type AuctionBid, type AuctionBoard } from '@/lib
 import { useAuctionBoard, useNow, msRemaining, setWatching } from '@/lib/marketplace/auctions-client'
 import BidBox from './BidBox'
 import SecondChancePanel from './SecondChancePanel'
+import QandA from './QandA'
 
 /**
  * /auction/[id] — the live auction page. Marketplace A2.
@@ -120,6 +121,41 @@ export default function AuctionClient({ id }: { id: string }) {
             )}
           </p>
 
+          {/* ── A5: the Buy-It-Now price, in the PRICE block rather than only in the bid box ──────
+              Everybody sees it — a logged-out visitor deciding whether to sign up, a spectator on a
+              closed auction. The BUTTON is in `BidBox`, where the money lives; this is the number. */}
+          {board.buy_now_price_sun !== null && (
+            <p className={`cl-au-binline${board.buy_now_available ? '' : ' is-closed'}`}>
+              {board.buy_now_available
+                ? t('buyNow.price', { price: coinLabel(board.buy_now_price_sun, locale) })
+                : t('buyNow.priceClosed', { price: coinLabel(board.buy_now_price_sun, locale) })}
+            </p>
+          )}
+
+          {/* ── A5: reserve UX ───────────────────────────────────────────────────────────────────
+              🩸 Two audiences, two sentences, and never the number to a stranger. A bidder is told
+              what an unmet reserve MEANS for them — the seller is not obliged to sell — because
+              "Reserve not met" above is a label and not an explanation. The SELLER is told their own
+              figure, which they typed, and how far the board is from it. `your_reserve_sun` is null
+              for everybody else; `AuctionBoardService` scopes it, since RLS cannot hide a column. */}
+          {board.has_reserve && !board.reserve_met && !board.you.is_seller && (
+            <p className="cl-au-note cl-au-note--dim">{t('reserveExplainer')}</p>
+          )}
+          {board.your_reserve_sun !== null && (
+            <p className="cl-au-note">
+              {t('yourReserve', { reserve: coinLabel(board.your_reserve_sun, locale) })}
+              {!board.reserve_met && (
+                <> {' · '}
+                  <span className="cl-au-warn">
+                    {t('reserveGap', {
+                      gap: coinLabel(board.your_reserve_sun - (board.current_bid_sun ?? 0), locale),
+                    })}
+                  </span>
+                </>
+              )}
+            </p>
+          )}
+
           <Clock board={board} msLeft={msLeft} live={live} t={t} />
           <WatchButton board={board} onDone={refresh} t={t} />
         </section>
@@ -156,6 +192,11 @@ export default function AuctionClient({ id }: { id: string }) {
         </dl>
 
         <Seller board={board} t={t} locale={locale} />
+
+        {/* A5. Below the item and the seller, above the price board — the order in which somebody
+            deciding whether to bid actually reads the page. */}
+        <QandA board={board} onDone={refresh} locale={locale} />
+
         <History bids={board.bids} t={t} locale={locale} />
       </div>
     </div>
@@ -339,10 +380,15 @@ function Seller({
 }) {
   const s = board.seller
   const r = board.reputation
+  const rv = board.reviews
   // A brand-new seller and a seller who has failed everything both have `delivered = 0`. Rendering
   // "0 delivered" for the first is an accusation the data does not support — M4's rule, kept here.
   const settled = r ? r.delivered + r.failed : 0
   const known = !!r && (settled > 0 || r.strikes > 0)
+  // 🩸 A5, and the SAME rule one layer up. `average` arrives null when nobody has rated this seller,
+  // and it stays null: an empty five-star row says "nobody liked them" in exactly the way a first
+  // listing must not. `count > 0` is the only thing that unlocks the stars.
+  const rated = !!rv && rv.count > 0 && rv.average !== null
 
   return (
     <section className="cl-au-seller">
@@ -353,6 +399,17 @@ function Seller({
           : <span className="cl-au-seller-name">—</span>}
         {s.country && <span className={flagClass(s.country)} title={countryName(s.country, locale)} />}
       </div>
+
+      {/* A5. The subjective layer, ABOVE the objective one because it is what a stranger looks for
+          first — and rendered only when it exists. */}
+      {rated && rv && (
+        <p className="cl-au-stars">
+          <Stars value={rv.average ?? 0} />
+          <span className="cl-au-stars-num">{(rv.average ?? 0).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
+          <span className="cl-au-note cl-au-note--dim">{t('seller.reviewCount', { count: rv.count })}</span>
+        </p>
+      )}
+
       {known && r
         ? (
           <p className="cl-au-note">
@@ -362,8 +419,28 @@ function Seller({
           </p>
         )
         : <p className="cl-au-note cl-au-note--dim">{t('seller.firstItem')}</p>}
+      {/* Said only when there IS a record but nobody has rated it. A first-time seller already has
+          `seller.firstItem` above and does not need to be told twice that they are new. */}
+      {!rated && known && <p className="cl-au-note cl-au-note--dim">{t('seller.noReviews')}</p>}
       <p className="cl-au-note cl-au-note--dim">{t('seller.escrowPromise')}</p>
     </section>
+  )
+}
+
+/**
+ * Five stars, filled to the nearest half. Marketplace A5.
+ *
+ * 🩸 `aria-hidden` on the glyphs and the number beside them carries the meaning: a screen reader
+ * reading "★★★☆☆" gets four characters and no rating. The numeric label is the accessible one, which
+ * is why it is never hidden behind a `title`.
+ */
+function Stars({ value }: { value: number }) {
+  return (
+    <span className="cl-au-starrow" aria-hidden>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className={`cl-au-star${value >= n - 0.25 ? ' is-on' : value >= n - 0.75 ? ' is-half' : ''}`}>★</span>
+      ))}
+    </span>
   )
 }
 

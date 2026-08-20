@@ -6,10 +6,11 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import AddressForm from './AddressForm'
 import TrackingForm from './TrackingForm'
 import DisputePanel from './DisputePanel'
+import ReviewForm from './ReviewForm'
 import { formatSun } from '@/lib/marketplace/products'
 import { canDispute } from '@/lib/marketplace/disputes'
 import {
-  availableActions, deadlineTone, hoursUntil, isTerminal, waitingOn,
+  availableActions, canReview, deadlineTone, hoursUntil, isTerminal, waitingOn,
   type Fulfilment, type ShippingAddress,
 } from '@/lib/marketplace/fulfilments'
 import { hintStyle, labelStyle, errorStyle } from './formStyles'
@@ -249,6 +250,27 @@ export default function FulfilmentPanel({
           }
         }}
       />
+
+      {/* ── A5: rating the delivery ──
+          Last on the card, and only on a delivery that ENDED WELL. It moves nothing — the escrow is
+          already resolved by the time this can appear — which is why it sits after every control
+          that does. The SELLER sees the rating they were given here too, because a rating a seller
+          cannot see is one they cannot answer for. */}
+      {(canReview(f.role, f.status, !!f.review) || f.review) && (
+        <ReviewForm
+          fulfilmentId={f.id}
+          existing={f.review}
+          onDone={async () => {
+            // Re-read for `DisputePanel`'s reason: the review is an embed on the fulfilment row, and
+            // the panel renders from that row rather than from anything this component invented.
+            const res = await fetch(`/api/fulfilments/${f.id}`)
+            if (res.ok) {
+              const json = await res.json().catch(() => ({}))
+              if (json.fulfilment) onChanged(json.fulfilment as Fulfilment)
+            }
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={cashing}

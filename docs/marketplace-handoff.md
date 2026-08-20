@@ -1,35 +1,38 @@
 # Marketplace — everything shipped, everything owed, and where it goes next
 
-**Updated 2026-08-23, at the close of the session that shipped A4 and AD2.**
+**Updated 2026-08-24, at the close of the session that shipped A5.**
 Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
 **Every number below was read off the live database and the deployed box, not from memory.** Where
 something is unproven, it says so.
 
 ## ▶ START HERE IF YOU ARE THE NEXT SESSION
 
-**The auction is now complete end to end.** A creator lists an item, strangers browse and bid, the
-clock decides, the winner's payment is captured on-chain, an escrow opens and the M3/M4 fulfilment
-core delivers it — the same core a product lottery uses, with no branch of its own. **Read §3h for
-what A4 built and what it found.**
+**The auction is complete end to end, and it now has the things a stranger needs in order to trust
+it.** A creator lists an item, strangers browse, bid, ask a question or take the instant price, the
+clock (or a Buy-It-Now) decides, the winner's payment is captured on-chain, an escrow opens and the
+M3/M4 fulfilment core delivers it — and the buyer rates the seller, which shows on every listing they
+have open. **Read §3k for what A5 built and what it found**, then §3h (A4's capture, which A5's
+Buy-It-Now routes through rather than duplicating) and §2 (what is actually live on the box).
 
-The next phase is **A5 — eBay parity**. **Read §3j — that is A5's brief**, then §3h (what A4 built,
-which A5's Buy-It-Now must route through rather than duplicate) and §2 (what is actually live on the
-box). After A5 comes **A6**, which is what flips the switch, after a concurrency load test, rate
-limits on bidding and an RLS audit.
+The next phase is **A6 — hardening, and the switch.** Concurrency load test, rate limits on bidding, an
+RLS audit over the six auction tables per the column-grant recipe, a full E2E — **and A6 is what flips
+`auctions_enabled`.**
 
-**One sentence of orientation:** the auction is a complete, working machine that nobody can reach —
-list, bid, close, capture, escrow, deliver, dispute, compensate, all of it built and probed — and A5
-is the first phase whose absence breaks nothing. It adds the things a stranger needs in order to
-*trust* a listing: an instant-buy price, a seller's rating, a public question, a seller's page.
+**One sentence of orientation:** every phase that had to exist now does; what remains is proving the
+thing under load and opening the door.
 
-🩸 **The one thing to get right in A5 is that Buy-It-Now is a CAPTURE, not a bid.** Route it through
-A4's existing settlement path and A5 writes no money-moving code at all. Route it through
-`claim_auction_bid` and there are suddenly two ways to close an auction, which is where every
-invariant in A1 and A4 lives. §3j.1 has the exact shape.
+🩸 **The one thing A5 got right, and the reason it cost so little: Buy-It-Now is a CAPTURE, not a bid.**
+It routes through A4's existing settlement path, so it wrote no money-moving code at all. Had it gone
+through `claim_auction_bid` there would now be two ways to close an auction, which is where every
+invariant in A1 and A4 lives. §3k has the shape, and §3j the brief it was built from.
 
-🚨 **`auctions_enabled` IS STILL `false`, and A4 did not change that.** It is A6's to flip, and the
-reason is no longer "the money leg is missing" — it is that the money leg has never been run by a
-human against a real wallet. See §7.
+🩸 **A5 found and fixed a real A4 defect on the shared cascade path** — a defaulting winner could be
+offered their own item back, seconds after being struck for not paying for it. It was invisible until
+the mutation run, and the probe's first version passed while the bug was still there. §3k.
+
+🚨 **`auctions_enabled` IS STILL `false`, and A5 did not change that.** It is A6's to flip, and the
+reason is not that anything is missing — it is that the money leg has never been run by a human against
+a real wallet. See §7.
 
 ---
 
@@ -53,8 +56,8 @@ human against a real wallet. See §7.
 | **A3 — Listings + discovery (dark)** | ✅ built, deployed, probed | `6a5e444` |
 | **A4 — Capture + settlement (dark)** | ✅ built, deployed, probed | `136efd1` |
 | **AD2 — Marketplace admin consoles** | ✅ built, deployed, probed | `ca88a1d` |
-| A5 — eBay parity | ▶ **NEXT — brief in §3j** | — |
-| A6 — hardening + open the switch | after A5 | — |
+| **A5 — eBay parity** | ✅ built, deployed, probed | `HEAD` |
+| A6 — hardening + open the switch | ▶ **NEXT** | — |
 | P3–P4 | not started | — |
 
 The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online, `https://myclover.win` → 200,
@@ -64,11 +67,13 @@ worker showing zero `tick failed`.
 
 **Both product lines are now complete machines; one is public and one is still dark.** A creator can
 file a product-prize lottery, and separately can list an auction: the item, the terms, a public page,
-a browsable list, a live price board, a working bid box. The clock closes it, names a winner,
+a browsable list, a live price board, a working bid box, an optional instant price and a public Q&A. The clock closes it, names a winner,
 **captures their payment on-chain, opens an escrow and hands it to the fulfilment core** — address,
 shipping, confirmation, dispute, compensation, every deadline — with no code of its own. If the winner
-cannot pay, the item cascades down the book to the next bidder as a second-chance offer. The surface
-stays dark because nobody has yet run it with a real wallet, not because anything is missing.
+cannot pay, the item cascades down the book to the next bidder as a second-chance offer — and never
+back to the bidder who just defaulted, which A5 had to fix. Once the parcel arrives the buyer rates the
+seller, beside the delivery record the platform computes for itself. The surface stays dark because
+nobody has yet run it with a real wallet, not because anything is missing.
 
 ### The ledger, in one place
 
@@ -76,7 +81,7 @@ stays dark because nobody has yet run it with a real wallet, not because anythin
 |---|---|---|
 | **Money floor** | spendable balance (M0), fee console (F1), auction holds (A1) | — |
 | **Product lottery** | model (M2), escrow + fulfilment (M3), disputes (M4), creation + draw (P1), reminders + forfeit (P1b), public page + country gate (P2) | nothing |
-| **Auction** | hold engine + sweeper + reconciler ownership (A1), bidding UX + item page + API (A2), create wizard + listings + discovery + watchlist + SEO (A3), **capture + escrow + second chance (A4)** | eBay parity (A5), hardening + open (A6) |
+| **Auction** | hold engine + sweeper + reconciler ownership (A1), bidding UX + item page + API (A2), create wizard + listings + discovery + watchlist + SEO (A3), capture + escrow + second chance (A4), **Buy-It-Now + ratings + Q&A + seller page + saved searches (A5)** | hardening + open (A6) |
 | **Admin** | primitives (AD1), dispute arbitration (M4), **control room + escrow monitor + auction console + the §2.5 wallet split (AD2)** | the escrow-wallet SWEEP (its own phase), a product-lottery panel in `/admin/lotteries/[id]`, the category manager |
 | **Switches** | `products_enabled` **ON** | `auctions_enabled` **OFF** — **A6 flips it**, after the hardening pass and a human's first real capture |
 
@@ -89,14 +94,13 @@ Ordered by what blocks what. Nothing above the line can be skipped to reach the 
 
 **Phases, in order**
 
-1. **A5 — eBay parity.** ▶ NEXT. Buy-It-Now, reserve UX, ratings, Q&A, seller page, saved searches.
-   **Brief in §3j.** Nothing breaks if it is not built — it is the first phase that is about trust
-   rather than mechanism.
-2. **A6 — hardening, and the switch.** Concurrency load test, rate limits on bidding, an RLS audit
-   over `auctions` / `auction_bids` / `auction_ledger` / `auction_watchers` /
-   `auction_second_chances` per the column-grant recipe, full E2E. **A6 is what flips
-   `auctions_enabled`** — and it should not, until a human has run one real capture (below).
-3. **P3–P4** — the product-lottery announcement, and Ramin's own end-to-end run.
+1. **A6 — hardening, and the switch.** ▶ NEXT. Concurrency load test, rate limits on bidding, an RLS
+   audit over `auctions` / `auction_bids` / `auction_ledger` / `auction_watchers` /
+   `auction_second_chances` / **`auction_questions`** / **`auction_saved_searches`** /
+   **`marketplace_reviews`** per the column-grant recipe, full E2E. **A6 is what flips
+   `auctions_enabled`** — and it should not, until a human has run one real capture (below). It also
+   owns the `/my-auctions` sidebar entry A5 deliberately left off a dark surface.
+2. **P3–P4** — the product-lottery announcement, and Ramin's own end-to-end run.
 
 **Owed, but not blocking a phase**
 
@@ -127,12 +131,14 @@ tables    products, product_images, escrows, fulfillments, disputes, dispute_evi
           fulfilment_reminders                                            ← M-phase, 11
           auctions, auction_bids, auction_ledger                          ← A1, 3
           auction_watchers                                                ← A3, 1
-          auction_second_chances                                          ← A4, 1   (16 total)
+          auction_second_chances                                          ← A4, 1
+          marketplace_reviews, auction_questions, auction_saved_searches   ← A5, 3   (19 total)
 rows      EVERY marketplace table is EMPTY. products=0 escrows=0 fulfillments=0 disputes=0
           redraws=0 auctions=0 auction_bids=0 auction_ledger=0 auction_watchers=0
-          auction_second_chances=0 marketplace_strikes=0
+          auction_second_chances=0 marketplace_strikes=0 marketplace_reviews=0
+          auction_questions=0 auction_saved_searches=0
           ← the machinery is COMPLETE and nobody has walked through it yet
-grants    browser privileges across all 16 tables ............................ 0   ← THE check
+grants    browser privileges across all 19 tables ............................ 0   ← THE check
 buckets   product-images (public) · dispute-evidence (PRIVATE)
 settings  marketplace_settings = { products_enabled: TRUE,  auctions_enabled: FALSE,
                                    address_days: 7, ship_days: 7, confirm_days: 30,
@@ -144,9 +150,13 @@ fees      fee_settings.product_lottery = { platform 10, creator 90 }
           fee_settings.auction         = { commission 10 }
 wallets   lottery_escrow_wallet  TSnTrExwZP6XcCgyW9y1bXnpxzwbLHzKs1  (tron_mainnet)
           auction_escrow_wallet  TX4ewcMnoJG26Y5v8uQvDrjgTTNSuLZRzT  (tron_mainnet)
+cols      auctions gained `buy_now_price_sun` + `auctions_buy_now_sane` (A5)
 enum      lottery_type = time_based, target_based, product_prize
           tx_type gained escrow_fund/release/compensation/refund/postage (M3,P1) + auction_capture (A1)
           A4 minted NO tx_type — every leg it moves already had one (see 20260822100000's header)
+          A5 minted NO tx_type either — Buy-It-Now settles through A4's `auction_capture`
+          notification_type gained auction_bought_now/auction_question/auction_answered/
+                                   marketplace_review (A5)
 escrows   source_kind now ('lottery','auction'); escrows_source_arm is a REAL XOR; auction_id + a
           partial UNIQUE mirroring escrows_lottery_key
 balance   spendable_balance_parts → TABLE(available, in_flight, frozen, game_hold, auction_hold)
@@ -164,7 +174,8 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `20260821100000`+`20260821100100` (A1 — the auction hold engine),
 `20260821200000` (A3 — the watchlist + three listing indexes),
 `20260822100000`+`20260822100100` (A4 — the capture, the escrow arm and the second chance),
-`20260823100000` (AD2 — the escrow-wallet accounting split; **no new table, no new label**).
+`20260823100000` (AD2 — the escrow-wallet accounting split; **no new table, no new label**),
+`20260824100000`+`20260824100100` (A5 — Buy-It-Now, reviews, Q&A, saved searches, and the cascade fix).
 
 ✅ **What A4 found missing and fixed, measured 2026-08-21 and closed 2026-08-22:** `escrows` accepted
 ONLY a lottery — `escrows_source_kind_check` was `CHECK (source_kind = 'lottery')`, `escrows_source_arm`
@@ -190,7 +201,9 @@ auction escrow **unchanged** — the migration asserts that and will fail loudly
 `auction_close_due` · `auction_ledger_block_rewrite` · `auction_bids_block_rewrite` · **A4:**
 `auction_settle_due` · `auction_offer_next_runner_up` · `auction_capture_confirmed` ·
 `auction_capture_failed` · `auction_second_chance_respond` · `auction_second_chance_expire` ·
-**AD2:** `escrow_wallet_accounting`
+**AD2:** `escrow_wallet_accounting` · **A5:** `auction_buy_now` · `marketplace_review_leave` ·
+`seller_review_stats` · `auction_question_ask` · `auction_question_answer` ·
+`auction_question_dismiss` (+ `auction_offer_next_runner_up` REPLACED — see §3k)
 
 ### Code surfaces
 
@@ -220,9 +233,20 @@ auction escrow **unchanged** — the migration asserts that and will fail loudly
   `.../escrows/page.tsx`, `.../auctions/page.tsx`, `.../auctions/[id]/page.tsx`, plus the
   `marketplace` category + deep links in `lib/admin/audit.ts`, three category labels in
   `AlertsBoard.tsx`, and the sidebar entry. **English-only, like the whole admin panel — 0 i18n keys.**
+- **Webapp (A5)**: `QandA.tsx`, the Buy-It-Now slot + confirm step in `BidBox.tsx`, the reserve/stars
+  blocks in `AuctionClient.tsx`, `ReviewForm.tsx` + `app/api/fulfilments/[id]/review`,
+  `app/(dashboard)/my-auctions` (+ its `protectedRoutes` entry), the `cl-al-save` link in
+  `AuctionsGrid.tsx`, the `cl-al-bin` badge in `AuctionCardSsr.tsx`, the Buy-It-Now field in the
+  create wizard, `seller_record` + listings on `/u/[username]`
+- **.NET (A5)**: `AuctionService.BuyNowAsync` / `AskQuestionAsync` / `AnswerQuestionAsync` /
+  `DismissQuestionAsync` / the saved-search CRUD, seven routes on `AuctionsController`,
+  `buy_now_*` + `your_reserve_sun` + `reviews` + `questions` on `AuctionBoardService`, the `seller=`
+  list filter, and `seller_record` in `FollowService.GetProfileJsonAsync`
 - **i18n**: the `marketplace` namespace, 144 keys × 22 locales, plus 15 P1 keys in `createLottery`/`nav`,
   plus P2's 20 (`productPrize`, `lotteryCard.productPrize`, one `buyTicket.recipient.reason`),
-  plus A4's 10 (`auctions.secondChance.*`, no ICU plurals)
+  plus A4's 10 (`auctions.secondChance.*`, no ICU plurals), plus **A5's 85** (`auctions.buyNow.*`,
+  `auctions.qna.*`, `auctions.mine.*`, `marketplace.review.*`, `profile.seller.*` — two ICU plurals,
+  every branch opening with `#`)
 
 ---
 
@@ -1049,6 +1073,148 @@ is edited.
   capture — see §3j.1.
 - **It must not publish the reserve's value.** Not on a card, not in a payload, not in JSON-LD. "Reserve
   UX" means saying *met / not met* more clearly, never saying the number.
+
+
+## 3k. ✅ A5 — eBay parity (Buy-It-Now, ratings, Q&A, the seller page, saved searches)
+
+**Shipped 2026-08-24.** Migrations `20260824100000` (four notification labels) **then**
+`20260824100100`. A5 is the first phase whose absence would have broken nothing — which changed the
+bar: *does this make a stranger trust the listing*, not *does the money balance*.
+
+### 🎯 The one sentence
+
+**Buy-It-Now landed as a CAPTURE, and A5 wrote no money-moving code at all.** `auction_buy_now()`
+takes a hold, marks a bid `won`, sets `settling` and STOPS; A4's `auction_settle_due()` picks the
+auction up on the next ten-second tick because its one condition — *a capture is owed while the
+claimant's own bid says `won`* — is now true. The claim column, the three-outcome discipline, the
+escrow born `held`, `fulfilment_open()` and the second-chance cascade are all inherited unchanged, and
+the probe asserts that handoff directly rather than assuming it.
+
+### The four Buy-It-Now rules, which were product decisions nobody had made
+
+1. **Does it survive the first bid?** eBay's rule, taken as-is: **with no reserve the option dies on
+   the first bid; with a reserve it survives until the reserve is MET.** The reasoning is expectation —
+   before anyone has bid nobody is prejudiced by an instant sale, and a bid below the reserve has not
+   yet reached a price the seller agreed to accept, so the seller keeps the option until the auction is
+   genuinely on. Stated **once**, inside `auction_buy_now()`; `AuctionBoardService` restates it as
+   `buy_now_available` and says in its own comment that this is a PREDICTION, exactly as `min_next_sun`
+   is with `claim_auction_bid`.
+2. **Below the reserve is refused at LISTING**, by `auctions_buy_now_sane` — a CHECK, not form
+   validation, because a Buy-It-Now under the reserve makes the reserve meaningless, and "meaningless"
+   is a state a database should refuse rather than one a form should discourage.
+3. **At or under the standing bid is refused at PURCHASE**, in SQL under the row lock
+   (`board_moved:<bid>`). ⚠️ **It is currently unreachable**, and that is written down rather than
+   pretended otherwise: rule 1 already implies it (reserve ≤ buy-now, and a bid at or over the reserve
+   closes the option). It is kept because the first phase that lets a seller EDIT a reserve upward after
+   listing makes it reachable — and because an implication is not a guard.
+4. **The settlement floor binds the instant price**, checked at listing in `ValidateTerms` and again
+   under the lock. The floor is a C# calculation over the auction's SNAPSHOTTED commission
+   (`AuctionSettlementService.MinimumHammerSun`), so it comes in as a parameter.
+
+### 🩸 What reading the SHARED path found — a real A4 defect, on A5's failure route
+
+Rule 12 of this initiative says *when a shared path gains a second consumer, read the path the NEW data
+travels — not your diff*. A failed Buy-It-Now cascades through `auction_offer_next_runner_up()`, so A5
+read it. **It had a hole that predates A5.**
+
+`auction_capture_failed()` marks only the defaulter's `won` bid `lost`. But a bidder accumulates an
+`outbid` row **every time they raise their own ceiling** — which A1's own header calls "the most common
+thing a serious bidder does". The cascade selects the best `outbid` bid whose owner has no
+`auction_second_chances` row, and a fresh defaulter has none. **So the item could be offered straight
+back to the person who had just failed to pay for it**, seconds after being struck for failing to pay
+for it, at their own earlier ceiling.
+
+The fix is one predicate: exclude any bidder holding a `lost` bid on this auction. `lost` is written in
+exactly three places — the defaulter's `won` row here, the terminal unsold arm, and
+`auction_close_due`'s reserve-not-met arm — and the last two are terminal states after which nothing is
+offered at all. So "has a `lost` bid here" means precisely "has already been refused on this auction".
+⚠️ A strike row was the other candidate and is **wrong**: `auction_capture_failed` can be called with
+`p_strike = false` (a platform-side refusal such as the dust floor), and re-offering that buyer the same
+item at the same price would fail the same way.
+
+### 🩸 What the MUTATION run found that the probe alone did not
+
+The probe's first version went **green with A4's buggy body restored** — the assertion had no teeth.
+The fixture was wrong, not the code: b3 bid 15 then 40, leaving a 15 behind, while b2 stood at 20. The
+unguarded cascade therefore picked b2 *for innocent reasons*, and the assertion passed while the bug was
+still there. Corrected to b3 bidding 40 then 50 against b2's 20, so **b3's leftover row outranks every
+other bidder's** — and the fixture now verifies ITSELF (assertion `4a2`) instead of trusting the
+author's arithmetic. With that in place the mutant fails on both `4c` and `4d`.
+🎯 **An assertion that has never been watched failing is a comment — including one whose subject is a
+real bug you have just fixed.**
+
+### The decisions worth knowing
+
+- **A review keys off a `fulfillments` row, and the table is `marketplace_reviews`, not
+  `auction_reviews`.** A fulfilment is opened by BOTH product lines, so an auction-scoped rating table
+  would have forced the lottery half to grow a second one. §2.3's "one fulfilment core", applied to the
+  trust layer.
+- 🩸 **One per transaction is a UNIQUE constraint, not an API promise.** A rating that can be left twice
+  is a campaign. Only the BUYER rates, and only on `confirmed` / `cash_settled` — `failed` is already in
+  the objective record, and `disputed` belongs to an arbiter, which a star must not pre-empt.
+- ⚠️ **`seller_review_stats().res_average` is NULL when there are no ratings, and stays NULL to the
+  pixel.** P2's `hasTrackRecord()` scar in its second form: coalescing to 0 hands the renderer a number
+  that looks like the worst possible score, and an empty five-star row on a first listing is an
+  accusation the data does not make. Stars sit **on top of** `seller_fulfilment_stats()`, never instead
+  of it — both are served side by side, on the board and on the profile.
+- 🎯 **Q&A: a question is PRIVATE until the seller answers it**, and answering publishes the pair. That
+  does three jobs at once — the seller controls their own listing, an unanswered question cannot publish
+  anything on somebody else's page, and spam nobody answers is seen by nobody.
+- 🩸 **Nobody is named on a question. Not even by a sequence number.** A2 made bidders permanently
+  anonymous so that naming losers beside what they were willing to pay could not publish somebody's
+  budget; a handle beside a question, on a page that also shows the bid board, lets a reader align the
+  two lists. The SELLER sees no name either — a seller who could align it is a reader who could, and
+  answering has never needed to know who asked. An operator can see, through the admin panel.
+- ✅ **Moderation is the existing rails.** `CommentModeration` in C# (a literal port of
+  `lib/admin/comment-moderation.ts`, reading the same `platform_settings.comment_moderation` row the
+  admin panel edits) for questions and answers; the TS original for a review body, because reviews live
+  in the webapp. Not a third copy in SQL.
+- **The seller page is `/u/[username]`**, not a new `/seller/[id]`: one person with two public pages is
+  two pages that disagree the moment either is edited. The profile gained a `seller_record` block
+  (objective + subjective, side by side) and their live listings, fetched through the SAME auction list
+  endpoint with a new `seller=` filter — **so the `auctions_enabled` switch stays inside one query**. A
+  separate "seller's listings" reader would have had to restate the switch, and a restated switch is a
+  switch that can be forgotten.
+- **Saved searches notify nobody, on purpose.** "Email me when something matches" is a sweeper, a digest
+  and a delivery preference — its own phase. They are stored as PARTS rather than a URL so they survive
+  a route change, and are unique per normalised query, so saving the same list twice renames rather than
+  duplicates.
+- ⚠️ **`/my-auctions`, never `/auctions/mine`.** `localizedRoutes` matches by prefix and returns before
+  any auth logic runs, so an authed page under `/auctions` would be served with no guard at all. It has
+  its own `protectedRoutes` entry — the step `/fulfilments` missed at M3.
+- 🩸 **"Save this search" is a LINK, not a button.** `/auctions` is 100% server-rendered; a client
+  component there forces a `<Suspense>` boundary that never reveals (`/browse`'s scar). The search
+  travels in a query string to `/my-auctions`, which is a client page and can save it.
+- **No sidebar entry for `/my-auctions`**, deliberately — the same call M3 made for `/fulfilments`.
+  While `auctions_enabled` is false the page is empty for every member on the platform, so the link is
+  A6's to add when it flips the switch.
+
+### 🔬 How it was verified
+
+- Both migrations applied on production with `ON_ERROR_STOP=1 --single-transaction`; both proof blocks
+  green. The step-2 block asserts the cascade fix **on `prosrc`**, not on "the file ran" — a
+  re-application of A4 afterwards would silently restore the defect with every other check still green.
+  That assertion was mutation-tested on its own, before the phase's probe existed.
+- An 8-group probe on **production**, in `BEGIN … ROLLBACK`, with real accounts and real fixtures: the
+  buy-now happy path and the handoff to `auction_settle_due()`; the `own_auction` / `insufficient` /
+  floor / `buy_now_closed` controls; the reserve arm; the cascade fix; reviews (five refusals and one
+  acceptance, plus the computed average); Q&A (nine assertions including the flood cap and the
+  dismissed-stays-private rule); saved-search uniqueness; and the three grant counts.
+- **Mutation-tested three times.** (1) A4's cascade body restored → caught, once the fixture was
+  corrected. (2) the standing bid marked `lost` instead of `outbid` → caught by `3c`. (3) the winner's
+  bid flipped off `won` → caught by `1g` + `1h`, which is this phase's central claim.
+- `npm run i18n:check` green across 22 locales (85 new keys each), `tsc --noEmit` clean, `npx eslint`
+  clean on every A5 file (the four `react-hooks/static-components` errors in `UserProfileClient.tsx`
+  are pre-existing — verified by linting the stashed tree), `next build` green.
+
+### ⏳ What A5 leaves
+
+- **`auctions_enabled` is still `false`.** A5 did not touch it and must not have — that is A6's, after
+  the hardening pass and after a human has run one real capture on mainnet.
+- The `board_moved` guard is unreachable until a reserve becomes editable. Written down above so the
+  next reader does not delete it as dead code.
+- No sidebar entry for `/my-auctions` (A6's).
+- Saved searches do not notify. Its own phase, if it is ever wanted.
 
 
 ## 3b. ✅ Everything P1 + P1b shipped, in one list

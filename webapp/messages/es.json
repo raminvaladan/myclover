@@ -978,7 +978,16 @@
       "closed": "Cerradas"
     },
     "noActiveLotteries": "No hay loterías activas",
-    "noClosedLotteries": "No hay loterías anteriores"
+    "noClosedLotteries": "No hay loterías anteriores",
+    "seller": {
+      "heading": "COMO VENDEDOR",
+      "reviews": "{count, plural, one {# valoración} other {# valoraciones}}",
+      "delivered": "Entregados {delivered} de {settled}",
+      "inFlight": "En camino ahora mismo: {count}",
+      "strikes": "Sanciones contra este vendedor: {count}",
+      "listings": "EN SUBASTA",
+      "buyNow": "compra ya {price} TRX"
+    }
   },
   "messages": {
     "title": "Mensajes",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "Estimada: se paga al ganador el valor del artículo.",
         "redraw": "El paquete volvió al vendedor, así que esta lotería se sorteará de nuevo."
       }
+    },
+    "review": {
+      "title": "Valora a este vendedor",
+      "hint": "El artículo llegó, así que puedes contar qué tal fue. Los compradores lo verán en sus anuncios.",
+      "stars": "Tu valoración",
+      "words": "¿Algo que añadir?",
+      "placeholder": "¿Qué tal el artículo, y cómo lo enviaron?",
+      "permanent": "Puedes valorar cada entrega una vez, y la valoración queda en el perfil del vendedor.",
+      "submit": "Dejar la valoración",
+      "sending": "Enviando…",
+      "yours": "Tu valoración",
+      "outOfFive": "{stars} de 5",
+      "errors": {
+        "already_reviewed": "Ya has valorado esta entrega.",
+        "not_the_buyer": "Solo quien recibió el artículo puede valorarlo.",
+        "not_deliverable": "Esta entrega todavía no se puede valorar.",
+        "moderation": "Esa expresión no está permitida aquí. Reformúlala, por favor.",
+        "invalid": "Elige una valoración de una a cinco estrellas."
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "En camino ahora mismo: {count}",
       "strikes": "Faltas de este vendedor: {count}",
       "firstItem": "Su primer artículo: todavía no hay historial de entregas.",
-      "escrowPromise": "El importe ganador queda en depósito hasta que el ganador confirme que el artículo llegó."
+      "escrowPromise": "El importe ganador queda en depósito hasta que el ganador confirme que el artículo llegó.",
+      "reviewCount": "{count, plural, one {# valoración} other {# valoraciones}}",
+      "noReviews": "Ningún comprador lo ha valorado todavía."
     },
     "history": {
       "title": "Historial de pujas",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "Las pujas suben en tramos de {step} TRX.",
       "summaryReserve": "No se venderá por debajo de su reserva.",
       "summaryNoReserve": "Sin reserva: se lo lleva la puja más alta.",
-      "summaryFee": "La plataforma cobra su comisión de la venta; el resto es suyo en cuanto el comprador confirme que el artículo llegó."
+      "summaryFee": "La plataforma cobra su comisión de la venta; el resto es suyo en cuanto el comprador confirme que el artículo llegó.",
+      "buyNow": "Precio de compra inmediata",
+      "buyNowHint": "Deja que alguien termine la subasta antes pagando esto. Déjalo vacío si no quieres precio inmediato.",
+      "buyNowTooLow": "Un precio de compra inmediata no puede ser inferior al precio inicial.",
+      "buyNowBelowReserve": "Un precio de compra inmediata no puede ser inferior a tu precio mínimo — el artículo se vendería a un precio que acabas de rechazar.",
+      "buyNowRuleNoReserve": "Sin precio mínimo, el precio inmediato desaparece en cuanto alguien puja.",
+      "buyNowRuleReserve": "Con precio mínimo, el precio inmediato sigue disponible hasta que las pujas alcancen tu mínimo.",
+      "reserveConsequence": "Si las pujas nunca alcanzan tu precio mínimo, el artículo no se vende y se libera el dinero de todos los pujadores.",
+      "summaryBuyNow": "Alguien puede terminarla antes pagando {price} TRX."
     },
     "secondChance": {
       "title": "El artículo es tuyo si todavía lo quieres",
@@ -2976,6 +3014,67 @@
         "gone": "Esta subasta ya no está disponible.",
         "generic": "No se ha podido completar. Inténtalo de nuevo."
       }
+    },
+    "buyNow": {
+      "price": "O cómpralo ya por {price} TRX",
+      "priceClosed": "Cómpralo ya por {price} TRX — ya no disponible",
+      "card": "Compra ya {price} TRX",
+      "lead": "Cómpralo ya por {price} TRX",
+      "explainer": "Esto termina la subasta de inmediato y pagas el precio del vendedor. El importe se reserva en tu monedero al instante y queda en depósito hasta que confirmes que el artículo llegó.",
+      "button": "Comprar ya — {price} TRX",
+      "confirmQuestion": "¿Terminar la subasta y comprarlo por {price} TRX?",
+      "confirm": "Sí, comprarlo",
+      "cancel": "Todavía no",
+      "outcome": {
+        "ok": "Es tuyo. La subasta ha terminado y estamos cobrando tu pago — en cuanto se liquide te pediremos una dirección de entrega.",
+        "closed": "Alguien ha pujado desde que se cargó esta página, así que el precio inmediato ya no está disponible. Aún puedes pujar.",
+        "insufficient": "No hay suficiente disponible en tu monedero para comprarlo entero.",
+        "gone": "Este artículo ya no tiene precio inmediato.",
+        "tooSmall": "El precio inmediato de este anuncio es demasiado pequeño para liquidarlo con seguridad. No se ha cobrado nada — avisa al vendedor, por favor."
+      }
+    },
+    "reserveExplainer": "El vendedor fijó un precio mínimo que acepta. Hasta que las pujas lo alcancen, el artículo no tiene por qué venderse.",
+    "yourReserve": "Tu precio mínimo: {reserve} TRX",
+    "reserveGap": "Faltan {gap} TRX",
+    "qna": {
+      "title": "Preguntas sobre este artículo",
+      "none": "Todavía no se ha respondido ninguna pregunta.",
+      "ask": "Enviar la pregunta",
+      "askLabel": "Pregunta al vendedor",
+      "askPlaceholder": "¿Algo que necesites saber antes de pujar?",
+      "askNote": "Solo lo ve el vendedor. Si responde, tu pregunta y su respuesta aparecerán aquí — tu nombre, nunca.",
+      "asked": "Enviada. El vendedor puede verla y te avisaremos si responde.",
+      "answered": "Respondida. La pregunta y tu respuesta ya están en el anuncio.",
+      "dismissed": "Descartada. Nadie más llegó a verla.",
+      "tooMany": "Ya tienes tres preguntas sin responder en este anuncio. Espera una respuesta antes de preguntar de nuevo.",
+      "ownAuction": "Este es tu propio anuncio.",
+      "closed": "Esta subasta ya no acepta preguntas.",
+      "alreadyResolved": "Esa pregunta ya se ha resuelto.",
+      "notSeller": "Solo el vendedor puede responder preguntas en este anuncio.",
+      "generic": "No se ha podido enviar. Inténtalo de nuevo.",
+      "pendingSeller": "Esperándote. Nadie más las ve hasta que respondas.",
+      "pendingAsker": "Esperando al vendedor. Nadie más la ve todavía.",
+      "youAsked": "Preguntaste",
+      "someoneAsked": "Alguien preguntó",
+      "sellerSaid": "El vendedor",
+      "answer": "Responder y publicar",
+      "answerPlaceholder": "Tu respuesta…",
+      "answerNote": "Al responder, la pregunta y tu respuesta quedan en el anuncio a la vista de todos. El nombre de quien preguntó no aparece nunca.",
+      "dismiss": "Descartar",
+      "signInToAsk": "Inicia sesión para preguntar al vendedor."
+    },
+    "mine": {
+      "title": "Mis subastas",
+      "subtitle": "Las búsquedas que has guardado y los artículos que sigues.",
+      "searches": "Búsquedas guardadas",
+      "noSearches": "Todavía no has guardado nada.",
+      "browse": "Ver las subastas",
+      "watching": "Siguiendo",
+      "noWatching": "Todavía no sigues nada.",
+      "everything": "Todo",
+      "saveThis": "Guardar esta búsqueda",
+      "save": "Guardar",
+      "nameIt": "Ponle nombre"
     }
   }
 }

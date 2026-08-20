@@ -978,7 +978,16 @@
       "closed": "Încheiate"
     },
     "noActiveLotteries": "Nicio loterie activă",
-    "noClosedLotteries": "Nicio loterie anterioară"
+    "noClosedLotteries": "Nicio loterie anterioară",
+    "seller": {
+      "heading": "CA VÂNZĂTOR",
+      "reviews": "{count, plural, one {# evaluare} few {# evaluări} other {# de evaluări}}",
+      "delivered": "Livrate {delivered} din {settled}",
+      "inFlight": "Pe drum chiar acum: {count}",
+      "strikes": "Sancțiuni împotriva acestui vânzător: {count}",
+      "listings": "LA LICITAȚIE",
+      "buyNow": "cumpără acum {price} TRX"
+    }
   },
   "messages": {
     "title": "Mesaje",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "Admisă — câștigătorului i se plătește valoarea obiectului.",
         "redraw": "Coletul s-a întors la vânzător, așa că această tragere se va repeta."
       }
+    },
+    "review": {
+      "title": "Evaluează acest vânzător",
+      "hint": "Obiectul a ajuns, deci poți spune cum a fost. Cumpărătorii vor vedea asta la anunțurile lui.",
+      "stars": "Evaluarea ta",
+      "words": "Vrei să adaugi ceva?",
+      "placeholder": "Cum a fost obiectul și cum a fost trimis?",
+      "permanent": "Poți evalua fiecare livrare o dată, iar evaluarea rămâne pe profilul vânzătorului.",
+      "submit": "Lasă evaluarea",
+      "sending": "Se trimite…",
+      "yours": "Evaluarea ta",
+      "outOfFive": "{stars} din 5",
+      "errors": {
+        "already_reviewed": "Ai evaluat deja această livrare.",
+        "not_the_buyer": "Doar cine a primit obiectul îl poate evalua.",
+        "not_deliverable": "Această livrare nu poate fi evaluată încă.",
+        "moderation": "Această formulare nu este permisă aici. Te rugăm reformulează.",
+        "invalid": "Alege o evaluare de la una la cinci stele."
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "Pe drum chiar acum: {count}",
       "strikes": "Abateri ale acestui vânzător: {count}",
       "firstItem": "Primul lui obiect — încă nu există istoric de livrări.",
-      "escrowPromise": "Suma câștigătoare este ținută în escrow până când câștigătorul confirmă că obiectul a ajuns."
+      "escrowPromise": "Suma câștigătoare este ținută în escrow până când câștigătorul confirmă că obiectul a ajuns.",
+      "reviewCount": "{count, plural, one {# evaluare} few {# evaluări} other {# de evaluări}}",
+      "noReviews": "Niciun cumpărător nu l-a evaluat încă."
     },
     "history": {
       "title": "Istoricul ofertelor",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "Ofertele cresc în pași de {step} TRX.",
       "summaryReserve": "Nu se va vinde sub rezerva dumneavoastră.",
       "summaryNoReserve": "Fără rezervă — revine celui care oferă cel mai mult.",
-      "summaryFee": "Platforma își reține comisionul din vânzare; restul este al dumneavoastră imediat ce cumpărătorul confirmă că obiectul a ajuns."
+      "summaryFee": "Platforma își reține comisionul din vânzare; restul este al dumneavoastră imediat ce cumpărătorul confirmă că obiectul a ajuns.",
+      "buyNow": "Preț de cumpărare imediată",
+      "buyNowHint": "Lasă pe cineva să încheie licitația mai devreme plătind atât. Lasă gol dacă nu vrei preț instant.",
+      "buyNowTooLow": "Prețul de cumpărare imediată nu poate fi sub prețul de pornire.",
+      "buyNowBelowReserve": "Prețul de cumpărare imediată nu poate fi sub prețul tău minim — obiectul s-ar vinde la o sumă pe care tocmai ai refuzat-o.",
+      "buyNowRuleNoReserve": "Fără preț minim, prețul instant dispare în clipa în care cineva licitează.",
+      "buyNowRuleReserve": "Cu preț minim, prețul instant rămâne disponibil până când licitațiile îți ating minimul.",
+      "reserveConsequence": "Dacă licitațiile nu îți ating niciodată prețul minim, obiectul nu se vinde și banii tuturor ofertanților sunt eliberați.",
+      "summaryBuyNow": "Cineva o poate încheia mai devreme plătind {price} TRX."
     },
     "secondChance": {
       "title": "Obiectul este al tău, dacă îl mai vrei",
@@ -2976,6 +3014,67 @@
         "gone": "Această licitație nu mai este disponibilă.",
         "generic": "Operațiunea nu a putut fi finalizată. Încearcă din nou."
       }
+    },
+    "buyNow": {
+      "price": "Sau cumpără-l acum cu {price} TRX",
+      "priceClosed": "Cumpără-l acum cu {price} TRX — nu mai este disponibil",
+      "card": "Cumpără acum {price} TRX",
+      "lead": "Cumpără-l acum cu {price} TRX",
+      "explainer": "Asta încheie licitația imediat și plătești prețul vânzătorului. Suma este rezervată din portofelul tău pe loc și rămâne în escrow până confirmi că obiectul a ajuns.",
+      "button": "Cumpără acum — {price} TRX",
+      "confirmQuestion": "Închizi licitația și cumperi asta cu {price} TRX?",
+      "confirm": "Da, cumpăr",
+      "cancel": "Nu încă",
+      "outcome": {
+        "ok": "Este al tău. Licitația s-a încheiat și îți colectăm plata acum — imediat ce se decontează îți cerem o adresă de livrare.",
+        "closed": "Cineva a licitat de când s-a încărcat pagina, așa că prețul instant nu mai este disponibil. Poți licita în continuare.",
+        "insufficient": "Nu ai suficient disponibil în portofel ca să cumperi asta dintr-o dată.",
+        "gone": "Acest obiect nu mai are preț instant.",
+        "tooSmall": "Prețul instant al acestui anunț este prea mic pentru a fi decontat în siguranță. Nu s-a reținut nimic — te rugăm anunță vânzătorul."
+      }
+    },
+    "reserveExplainer": "Vânzătorul a stabilit un preț minim pe care îl acceptă. Până când licitațiile îl ating, obiectul nu trebuie vândut.",
+    "yourReserve": "Prețul tău minim: {reserve} TRX",
+    "reserveGap": "Mai sunt {gap} TRX",
+    "qna": {
+      "title": "Întrebări despre acest obiect",
+      "none": "Nu s-a răspuns încă la nicio întrebare.",
+      "ask": "Trimite întrebarea",
+      "askLabel": "Întreabă vânzătorul",
+      "askPlaceholder": "Este ceva ce trebuie să știi înainte să licitezi?",
+      "askNote": "Doar vânzătorul vede asta. Dacă răspunde, întrebarea ta și răspunsul lui apar aici — numele tău, niciodată.",
+      "asked": "Trimisă. Vânzătorul o vede și te anunțăm dacă răspunde.",
+      "answered": "Ai răspuns. Întrebarea și răspunsul tău sunt acum în anunț.",
+      "dismissed": "Respinsă. Nimeni altcineva nu a văzut-o vreodată.",
+      "tooMany": "Ai deja trei întrebări fără răspuns la acest anunț. Așteaptă un răspuns înainte să întrebi din nou.",
+      "ownAuction": "Acesta este propriul tău anunț.",
+      "closed": "Această licitație nu mai primește întrebări.",
+      "alreadyResolved": "Acea întrebare a fost deja rezolvată.",
+      "notSeller": "Doar vânzătorul poate răspunde la întrebările de la acest anunț.",
+      "generic": "Nu s-a putut trimite. Încearcă din nou.",
+      "pendingSeller": "Te așteaptă pe tine. Nimeni altcineva nu le vede până nu răspunzi.",
+      "pendingAsker": "Așteaptă vânzătorul. Deocamdată nimeni altcineva nu o vede.",
+      "youAsked": "Ai întrebat",
+      "someoneAsked": "Cineva a întrebat",
+      "sellerSaid": "Vânzătorul",
+      "answer": "Răspunde și publică",
+      "answerPlaceholder": "Răspunsul tău…",
+      "answerNote": "Răspunsul pune întrebarea și răspunsul tău în anunț, la vederea tuturor. Numele celui care a întrebat nu apare niciodată.",
+      "dismiss": "Respinge",
+      "signInToAsk": "Autentifică-te ca să întrebi vânzătorul."
+    },
+    "mine": {
+      "title": "Licitațiile mele",
+      "subtitle": "Căutările pe care le-ai salvat și obiectele pe care le urmărești.",
+      "searches": "Căutări salvate",
+      "noSearches": "Nu ai salvat nimic încă.",
+      "browse": "Vezi licitațiile",
+      "watching": "Urmărite",
+      "noWatching": "Nu urmărești nimic încă.",
+      "everything": "Tot",
+      "saveThis": "Salvează căutarea",
+      "save": "Salvează",
+      "nameIt": "Dă-i un nume"
     }
   }
 }

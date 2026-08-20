@@ -978,7 +978,16 @@
       "closed": "Terminées"
     },
     "noActiveLotteries": "Aucune loterie active",
-    "noClosedLotteries": "Aucune loterie passée"
+    "noClosedLotteries": "Aucune loterie passée",
+    "seller": {
+      "heading": "EN TANT QUE VENDEUR",
+      "reviews": "{count, plural, one {# évaluation} other {# évaluations}}",
+      "delivered": "{delivered} livrés sur {settled}",
+      "inFlight": "En route en ce moment : {count}",
+      "strikes": "Sanctions contre ce vendeur : {count}",
+      "listings": "AUX ENCHÈRES",
+      "buyNow": "achat immédiat {price} TRX"
+    }
   },
   "messages": {
     "title": "Messages",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "Litige retenu — le gagnant reçoit la valeur de l'article.",
         "redraw": "Le colis est revenu au vendeur, cette loterie sera donc tirée à nouveau."
       }
+    },
+    "review": {
+      "title": "Évaluer ce vendeur",
+      "hint": "L'objet est arrivé : vous pouvez dire comment cela s'est passé. Les acheteurs le verront sur ses annonces.",
+      "stars": "Votre évaluation",
+      "words": "Quelque chose à ajouter ?",
+      "placeholder": "Comment était l'objet, et comment a-t-il été envoyé ?",
+      "permanent": "Vous pouvez évaluer chaque livraison une fois, et l'évaluation reste sur le profil du vendeur.",
+      "submit": "Laisser l'évaluation",
+      "sending": "Envoi…",
+      "yours": "Votre évaluation",
+      "outOfFive": "{stars} sur 5",
+      "errors": {
+        "already_reviewed": "Vous avez déjà évalué cette livraison.",
+        "not_the_buyer": "Seule la personne qui a reçu l'objet peut l'évaluer.",
+        "not_deliverable": "Cette livraison ne peut pas encore être évaluée.",
+        "moderation": "Cette formulation n'est pas autorisée ici. Merci de la reformuler.",
+        "invalid": "Choisissez une note de une à cinq étoiles."
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "En cours d'acheminement : {count}",
       "strikes": "Manquements de ce vendeur : {count}",
       "firstItem": "Son premier objet — il n'y a pas encore d'historique de livraison.",
-      "escrowPromise": "Le montant remporté est placé sous séquestre jusqu'à ce que le gagnant confirme la réception de l'objet."
+      "escrowPromise": "Le montant remporté est placé sous séquestre jusqu'à ce que le gagnant confirme la réception de l'objet.",
+      "reviewCount": "{count, plural, one {# évaluation} other {# évaluations}}",
+      "noReviews": "Aucun acheteur ne l'a encore évalué."
     },
     "history": {
       "title": "Historique des enchères",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "Les enchères montent par paliers de {step} TRX.",
       "summaryReserve": "L'objet ne sera pas vendu en dessous de votre réserve.",
       "summaryNoReserve": "Sans réserve — il revient au plus offrant.",
-      "summaryFee": "La plateforme prélève sa commission sur la vente ; le reste vous revient dès que l'acheteur confirme la réception de l'objet."
+      "summaryFee": "La plateforme prélève sa commission sur la vente ; le reste vous revient dès que l'acheteur confirme la réception de l'objet.",
+      "buyNow": "Prix d'achat immédiat",
+      "buyNowHint": "Laissez quelqu'un terminer l'enchère plus tôt en payant ce montant. Laissez vide pour ne pas proposer de prix immédiat.",
+      "buyNowTooLow": "Un prix d'achat immédiat ne peut pas être inférieur au prix de départ.",
+      "buyNowBelowReserve": "Un prix d'achat immédiat ne peut pas être inférieur à votre prix de réserve — l'objet partirait à un prix que vous venez de refuser.",
+      "buyNowRuleNoReserve": "Sans prix de réserve, le prix immédiat disparaît dès la première enchère.",
+      "buyNowRuleReserve": "Avec un prix de réserve, le prix immédiat reste disponible jusqu'à ce que les enchères l'atteignent.",
+      "reserveConsequence": "Si les enchères n'atteignent jamais votre prix de réserve, l'objet n'est pas vendu et l'argent de tous les enchérisseurs est libéré.",
+      "summaryBuyNow": "Quelqu'un peut y mettre fin plus tôt en payant {price} TRX."
     },
     "secondChance": {
       "title": "L'objet est à vous si vous le voulez toujours",
@@ -2976,6 +3014,67 @@
         "gone": "Cette enchère n'est plus disponible.",
         "generic": "Cela n'a pas pu être effectué. Veuillez réessayer."
       }
+    },
+    "buyNow": {
+      "price": "Ou achetez-le tout de suite pour {price} TRX",
+      "priceClosed": "Achat immédiat à {price} TRX — plus disponible",
+      "card": "Achat immédiat {price} TRX",
+      "lead": "Achetez-le tout de suite pour {price} TRX",
+      "explainer": "Cela met fin à l'enchère immédiatement et vous payez le prix du vendeur. Le montant est réservé sur votre portefeuille aussitôt, puis conservé sous séquestre jusqu'à ce que vous confirmiez la réception.",
+      "button": "Achat immédiat — {price} TRX",
+      "confirmQuestion": "Terminer l'enchère et acheter cet objet pour {price} TRX ?",
+      "confirm": "Oui, je l'achète",
+      "cancel": "Pas encore",
+      "outcome": {
+        "ok": "Il est à vous. L'enchère est terminée et nous encaissons votre paiement — dès qu'il sera réglé, nous vous demanderons une adresse de livraison.",
+        "closed": "Quelqu'un a enchéri depuis l'ouverture de cette page : le prix immédiat n'est plus disponible. Vous pouvez toujours enchérir.",
+        "insufficient": "Votre portefeuille ne contient pas assez de fonds disponibles pour l'acheter d'un coup.",
+        "gone": "Cet objet n'a plus de prix immédiat.",
+        "tooSmall": "Le prix immédiat de cette annonce est trop faible pour être réglé en toute sécurité. Rien n'a été débité — prévenez le vendeur."
+      }
+    },
+    "reserveExplainer": "Le vendeur a fixé un prix minimum qu'il accepte. Tant que les enchères ne l'atteignent pas, l'objet n'a pas à être vendu.",
+    "yourReserve": "Votre prix de réserve : {reserve} TRX",
+    "reserveGap": "Encore {gap} TRX",
+    "qna": {
+      "title": "Questions sur cet objet",
+      "none": "Aucune question n'a encore reçu de réponse.",
+      "ask": "Envoyer la question",
+      "askLabel": "Poser une question au vendeur",
+      "askPlaceholder": "Quelque chose à savoir avant d'enchérir ?",
+      "askNote": "Seul le vendeur voit ceci. S'il répond, votre question et sa réponse apparaîtront ici — jamais votre nom.",
+      "asked": "Envoyée. Le vendeur la voit, et nous vous préviendrons s'il répond.",
+      "answered": "Répondu. La question et votre réponse figurent maintenant sur l'annonce.",
+      "dismissed": "Écartée. Personne d'autre ne l'a jamais vue.",
+      "tooMany": "Vous avez déjà trois questions sans réponse sur cette annonce. Attendez une réponse avant d'en poser une autre.",
+      "ownAuction": "C'est votre propre annonce.",
+      "closed": "Cette enchère n'accepte plus de questions.",
+      "alreadyResolved": "Cette question a déjà été traitée.",
+      "notSeller": "Seul le vendeur peut répondre aux questions de cette annonce.",
+      "generic": "L'envoi a échoué. Veuillez réessayer.",
+      "pendingSeller": "En attente de vous. Personne d'autre ne les voit tant que vous n'avez pas répondu.",
+      "pendingAsker": "En attente du vendeur. Personne d'autre ne la voit pour l'instant.",
+      "youAsked": "Vous avez demandé",
+      "someoneAsked": "Quelqu'un a demandé",
+      "sellerSaid": "Le vendeur",
+      "answer": "Répondre et publier",
+      "answerPlaceholder": "Votre réponse…",
+      "answerNote": "Répondre place la question et votre réponse sur l'annonce, visibles de tous. Le nom de l'auteur n'est jamais affiché.",
+      "dismiss": "Écarter",
+      "signInToAsk": "Connectez-vous pour poser une question au vendeur."
+    },
+    "mine": {
+      "title": "Mes enchères",
+      "subtitle": "Les recherches que vous avez enregistrées et les objets que vous suivez.",
+      "searches": "Recherches enregistrées",
+      "noSearches": "Rien d'enregistré pour l'instant.",
+      "browse": "Parcourir les enchères",
+      "watching": "Suivis",
+      "noWatching": "Vous ne suivez encore rien.",
+      "everything": "Tout",
+      "saveThis": "Enregistrer cette recherche",
+      "save": "Enregistrer",
+      "nameIt": "Nommez-la"
     }
   }
 }

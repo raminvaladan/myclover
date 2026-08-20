@@ -978,7 +978,16 @@
       "closed": "종료"
     },
     "noActiveLotteries": "진행 중인 추첨이 없습니다",
-    "noClosedLotteries": "지난 추첨이 없습니다"
+    "noClosedLotteries": "지난 추첨이 없습니다",
+    "seller": {
+      "heading": "판매자로서",
+      "reviews": "{count, plural, other {평가 #건}}",
+      "delivered": "{settled}건 중 {delivered}건 배송 완료",
+      "inFlight": "지금 배송 중: {count}",
+      "strikes": "이 판매자의 위반 기록: {count}",
+      "listings": "경매 중",
+      "buyNow": "즉시 구매 {price} TRX"
+    }
   },
   "messages": {
     "title": "메시지",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "이의가 인정되어 당첨자에게 물품 가치가 지급됩니다.",
         "redraw": "소포가 판매자에게 반송되어 이 추첨은 다시 진행됩니다."
       }
+    },
+    "review": {
+      "title": "이 판매자 평가하기",
+      "hint": "물건이 도착했으니 어땠는지 남길 수 있습니다. 구매자들이 판매자의 등록 페이지에서 봅니다.",
+      "stars": "내 평가",
+      "words": "덧붙일 말이 있나요?",
+      "placeholder": "물건은 어땠고, 어떻게 발송되었나요?",
+      "permanent": "각 거래는 한 번만 평가할 수 있고, 평가는 판매자 프로필에 남습니다.",
+      "submit": "평가 남기기",
+      "sending": "보내는 중…",
+      "yours": "내 평가",
+      "outOfFive": "5점 만점에 {stars}점",
+      "errors": {
+        "already_reviewed": "이 거래는 이미 평가했습니다.",
+        "not_the_buyer": "물건을 받은 사람만 평가할 수 있습니다.",
+        "not_deliverable": "이 거래는 아직 평가할 수 없습니다.",
+        "moderation": "여기서는 그런 표현을 쓸 수 없습니다. 다시 작성해 주세요.",
+        "invalid": "1점에서 5점 사이로 평가를 선택하세요."
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "현재 배송 중: {count}",
       "strikes": "이 판매자의 위반: {count}",
       "firstItem": "첫 물품입니다 — 아직 보여드릴 배송 이력이 없습니다.",
-      "escrowPromise": "낙찰 금액은 낙찰자가 물품 수령을 확인할 때까지 에스크로에 보관됩니다."
+      "escrowPromise": "낙찰 금액은 낙찰자가 물품 수령을 확인할 때까지 에스크로에 보관됩니다.",
+      "reviewCount": "{count, plural, other {평가 #건}}",
+      "noReviews": "아직 평가한 구매자가 없습니다."
     },
     "history": {
       "title": "입찰 내역",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "입찰은 {step} TRX 단위로 올라갑니다.",
       "summaryReserve": "설정하신 최저 낙찰가 아래로는 판매되지 않습니다.",
       "summaryNoReserve": "최저 낙찰가 없음 — 최고가 입찰자가 가져갑니다.",
-      "summaryFee": "플랫폼은 판매 대금에서 수수료를 가져갑니다. 나머지는 구매자가 물품 수령을 확인하는 즉시 회원님의 것입니다."
+      "summaryFee": "플랫폼은 판매 대금에서 수수료를 가져갑니다. 나머지는 구매자가 물품 수령을 확인하는 즉시 회원님의 것입니다.",
+      "buyNow": "즉시 구매가",
+      "buyNowHint": "이 금액을 지불하면 누군가 경매를 일찍 끝낼 수 있습니다. 즉시 구매가를 원하지 않으면 비워 두세요.",
+      "buyNowTooLow": "즉시 구매가는 시작가보다 낮을 수 없습니다.",
+      "buyNowBelowReserve": "즉시 구매가는 최저 희망가보다 낮을 수 없습니다 — 방금 받아들이지 않겠다고 한 가격에 팔리게 됩니다.",
+      "buyNowRuleNoReserve": "최저 희망가가 없으면 누군가 입찰하는 순간 즉시 구매가가 사라집니다.",
+      "buyNowRuleReserve": "최저 희망가가 있으면 입찰이 그 금액에 이를 때까지 즉시 구매가가 유지됩니다.",
+      "reserveConsequence": "입찰이 최저 희망가에 이르지 못하면 물품은 팔리지 않고 모든 입찰자의 자금이 해제됩니다.",
+      "summaryBuyNow": "누군가 {price} TRX를 지불해 일찍 끝낼 수 있습니다."
     },
     "secondChance": {
       "title": "아직 원하신다면 이 상품은 회원님의 것입니다",
@@ -2976,6 +3014,67 @@
         "gone": "이 경매는 더 이상 이용할 수 없습니다.",
         "generic": "완료하지 못했습니다. 다시 시도해 주세요."
       }
+    },
+    "buyNow": {
+      "price": "또는 지금 {price} TRX에 구매",
+      "priceClosed": "지금 {price} TRX에 구매 — 더 이상 이용할 수 없습니다",
+      "card": "즉시 구매 {price} TRX",
+      "lead": "지금 {price} TRX에 구매",
+      "explainer": "이렇게 하면 경매가 즉시 종료되고 판매자가 정한 가격을 지불합니다. 금액은 즉시 지갑에서 확보되어, 물건이 도착했다고 확인하실 때까지 에스크로에 보관됩니다.",
+      "button": "즉시 구매 — {price} TRX",
+      "confirmQuestion": "경매를 끝내고 {price} TRX에 구매할까요?",
+      "confirm": "네, 구매합니다",
+      "cancel": "아직 아니요",
+      "outcome": {
+        "ok": "당신의 것입니다. 경매가 끝났고 지금 결제를 받고 있습니다 — 정산되는 대로 배송 주소를 여쭙겠습니다.",
+        "closed": "이 페이지를 연 뒤 누군가 입찰해서 즉시 구매가는 더 이상 이용할 수 없습니다. 입찰은 계속 가능합니다.",
+        "insufficient": "지갑의 사용 가능 잔액이 부족해 한 번에 구매할 수 없습니다.",
+        "gone": "이 물품에는 더 이상 즉시 구매가가 없습니다.",
+        "tooSmall": "이 등록의 즉시 구매가는 안전하게 정산하기에 너무 적습니다. 청구된 금액은 없습니다 — 판매자에게 알려 주세요."
+      }
+    },
+    "reserveExplainer": "판매자가 받아들일 최저가를 정해 두었습니다. 입찰이 그 금액에 이르기 전에는 물품을 팔지 않아도 됩니다.",
+    "yourReserve": "내 최저 희망가: {reserve} TRX",
+    "reserveGap": "{gap} TRX 남음",
+    "qna": {
+      "title": "이 물품에 대한 질문",
+      "none": "아직 답변된 질문이 없습니다.",
+      "ask": "질문 보내기",
+      "askLabel": "판매자에게 질문하기",
+      "askPlaceholder": "입찰하기 전에 알아야 할 것이 있나요?",
+      "askNote": "판매자만 볼 수 있습니다. 답변하면 질문과 답변이 함께 여기에 표시됩니다 — 이름은 절대 표시되지 않습니다.",
+      "asked": "보냈습니다. 판매자가 볼 수 있고, 답변하면 알려 드립니다.",
+      "answered": "답변했습니다. 질문과 답변이 이제 등록 페이지에 표시됩니다.",
+      "dismissed": "무시했습니다. 다른 누구도 본 적이 없습니다.",
+      "tooMany": "이 등록에 답변되지 않은 질문이 이미 세 개 있습니다. 답변을 기다린 뒤 다시 질문해 주세요.",
+      "ownAuction": "본인의 등록입니다.",
+      "closed": "이 경매는 더 이상 질문을 받지 않습니다.",
+      "alreadyResolved": "그 질문은 이미 처리되었습니다.",
+      "notSeller": "이 등록의 질문에는 판매자만 답변할 수 있습니다.",
+      "generic": "보내지 못했습니다. 다시 시도해 주세요.",
+      "pendingSeller": "답변을 기다리고 있습니다. 답변 전까지 다른 누구도 볼 수 없습니다.",
+      "pendingAsker": "판매자를 기다리고 있습니다. 아직 다른 누구도 볼 수 없습니다.",
+      "youAsked": "내 질문",
+      "someoneAsked": "누군가의 질문",
+      "sellerSaid": "판매자",
+      "answer": "답변하고 공개",
+      "answerPlaceholder": "답변…",
+      "answerNote": "답변하면 질문과 답변이 등록 페이지에 모두에게 공개됩니다. 질문한 사람의 이름은 절대 표시되지 않습니다.",
+      "dismiss": "무시",
+      "signInToAsk": "판매자에게 질문하려면 로그인하세요."
+    },
+    "mine": {
+      "title": "내 경매",
+      "subtitle": "저장한 검색과 관심 등록한 물품입니다.",
+      "searches": "저장한 검색",
+      "noSearches": "아직 저장한 것이 없습니다.",
+      "browse": "경매 둘러보기",
+      "watching": "관심 목록",
+      "noWatching": "아직 관심 등록한 물품이 없습니다.",
+      "everything": "전체",
+      "saveThis": "이 검색 저장",
+      "save": "저장",
+      "nameIt": "이름 지정"
     }
   }
 }

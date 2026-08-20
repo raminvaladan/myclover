@@ -978,7 +978,16 @@
       "closed": "Closed"
     },
     "noActiveLotteries": "No active lotteries",
-    "noClosedLotteries": "No past lotteries"
+    "noClosedLotteries": "No past lotteries",
+    "seller": {
+      "heading": "AS A SELLER",
+      "reviews": "{count, plural, one {# rating} other {# ratings}}",
+      "delivered": "Delivered {delivered} of {settled}",
+      "inFlight": "On the way right now: {count}",
+      "strikes": "Strikes against this seller: {count}",
+      "listings": "UP FOR AUCTION",
+      "buyNow": "buy now {price} TRX"
+    }
   },
   "messages": {
     "title": "Messages",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "Upheld — the winner is paid the item's value instead.",
         "redraw": "The parcel came back to the seller, so this lottery will be drawn again."
       }
+    },
+    "review": {
+      "title": "Rate this seller",
+      "hint": "The item arrived, so you can say how it went. Buyers on their listings will see it.",
+      "stars": "Your rating",
+      "words": "Anything to add?",
+      "placeholder": "How was the item, and how was it sent?",
+      "permanent": "You can rate a delivery once, and it stays on the seller's profile.",
+      "submit": "Leave the rating",
+      "sending": "Sending…",
+      "yours": "Your rating",
+      "outOfFive": "{stars} out of 5",
+      "errors": {
+        "already_reviewed": "You have already rated this delivery.",
+        "not_the_buyer": "Only the person who received the item can rate it.",
+        "not_deliverable": "This delivery cannot be rated yet.",
+        "moderation": "That wording is not allowed here. Please rephrase it.",
+        "invalid": "Pick a rating from one to five stars."
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "On the way right now: {count}",
       "strikes": "Strikes against this seller: {count}",
       "firstItem": "Their first item — there is no delivery history to show yet.",
-      "escrowPromise": "The winning amount is held in escrow until the winner confirms the item arrived."
+      "escrowPromise": "The winning amount is held in escrow until the winner confirms the item arrived.",
+      "reviewCount": "{count, plural, one {# rating} other {# ratings}}",
+      "noReviews": "No buyer has rated them yet."
     },
     "history": {
       "title": "Bidding history",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "Bids rise in steps of {step} TRX.",
       "summaryReserve": "It will not sell below your reserve.",
       "summaryNoReserve": "No reserve — it sells to the highest bidder.",
-      "summaryFee": "The platform takes its commission from the sale; the rest is yours once the buyer confirms the item arrived."
+      "summaryFee": "The platform takes its commission from the sale; the rest is yours once the buyer confirms the item arrived.",
+      "buyNow": "Buy-It-Now price",
+      "buyNowHint": "Let somebody end the auction early by paying this. Leave it empty for no instant price.",
+      "buyNowTooLow": "A Buy-It-Now price cannot be below the opening price.",
+      "buyNowBelowReserve": "A Buy-It-Now price cannot be below your reserve — it would sell the item at a price you just said you would not accept.",
+      "buyNowRuleNoReserve": "With no reserve, the instant price disappears the moment somebody bids.",
+      "buyNowRuleReserve": "With a reserve, the instant price stays available until the bidding reaches your reserve.",
+      "reserveConsequence": "If the bidding never reaches your reserve, the item does not sell and every bidder's money is released.",
+      "summaryBuyNow": "Somebody can end it early by paying {price} TRX."
     },
     "secondChance": {
       "title": "The item is yours if you still want it",
@@ -2976,6 +3014,67 @@
         "gone": "This auction is no longer available.",
         "generic": "That could not be completed. Please try again."
       }
+    },
+    "buyNow": {
+      "price": "Or buy it now for {price} TRX",
+      "priceClosed": "Buy it now for {price} TRX — no longer available",
+      "card": "Buy now {price} TRX",
+      "lead": "Buy it now for {price} TRX",
+      "explainer": "This ends the auction straight away and you pay the seller's price. The amount is reserved from your wallet at once, then held in escrow until you confirm the item arrived.",
+      "button": "Buy it now — {price} TRX",
+      "confirmQuestion": "End the auction and buy this for {price} TRX?",
+      "confirm": "Yes, buy it",
+      "cancel": "Not yet",
+      "outcome": {
+        "ok": "It is yours. The auction is over and we are collecting your payment now — you will be asked for a delivery address as soon as it settles.",
+        "closed": "Somebody has bid since this page loaded, so the instant price is no longer available. You can still bid.",
+        "insufficient": "There is not enough available in your wallet to buy this outright.",
+        "gone": "This item no longer has an instant price.",
+        "tooSmall": "This listing's instant price is too small to settle safely. Nothing was charged — please tell the seller."
+      }
+    },
+    "reserveExplainer": "The seller set a lowest price they will accept. Until the bidding reaches it, the item does not have to sell.",
+    "yourReserve": "Your reserve: {reserve} TRX",
+    "reserveGap": "{gap} TRX to go",
+    "qna": {
+      "title": "Questions about this item",
+      "none": "No questions have been answered yet.",
+      "ask": "Send the question",
+      "askLabel": "Ask the seller",
+      "askPlaceholder": "Anything you need to know before you bid?",
+      "askNote": "Only the seller sees this. If they answer, your question and their answer both appear here — your name never does.",
+      "asked": "Sent. The seller can see it, and you will be told if they answer.",
+      "answered": "Answered. The question and your answer are now on the listing.",
+      "dismissed": "Dismissed. Nobody else ever saw it.",
+      "tooMany": "You already have three unanswered questions on this listing. Wait for a reply before asking again.",
+      "ownAuction": "This is your own listing.",
+      "closed": "This auction is no longer taking questions.",
+      "alreadyResolved": "That question has already been dealt with.",
+      "notSeller": "Only the seller can answer questions on this listing.",
+      "generic": "That could not be sent. Please try again.",
+      "pendingSeller": "Waiting for you. Nobody else can see these until you answer.",
+      "pendingAsker": "Waiting for the seller. Nobody else can see this yet.",
+      "youAsked": "You asked",
+      "someoneAsked": "Somebody asked",
+      "sellerSaid": "The seller",
+      "answer": "Answer and publish",
+      "answerPlaceholder": "Your answer…",
+      "answerNote": "Answering puts the question and your answer on the listing for everyone. The person who asked is never named.",
+      "dismiss": "Dismiss",
+      "signInToAsk": "Sign in to ask the seller a question."
+    },
+    "mine": {
+      "title": "My auctions",
+      "subtitle": "The searches you saved and the items you are watching.",
+      "searches": "Saved searches",
+      "noSearches": "Nothing saved yet.",
+      "browse": "Browse the auctions",
+      "watching": "Watching",
+      "noWatching": "You are not watching anything yet.",
+      "everything": "Everything",
+      "saveThis": "Save this search",
+      "save": "Save",
+      "nameIt": "Call it"
     }
   }
 }

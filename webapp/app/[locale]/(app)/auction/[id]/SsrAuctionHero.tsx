@@ -49,6 +49,16 @@ export default function SsrAuctionHero({ a, locale }: { a: AuctionBoard; locale:
         {' · '}{a.status}
       </p>
 
+      {/* A5. The instant price belongs in the crawlable copy: it is a fact about what is for sale,
+          and a search result that says "or buy it now for X" is the whole reason a seller sets one.
+          `buy_now_available` is respected here too — advertising an option the item page will not
+          offer is the same broken promise a stale card makes. */}
+      {a.buy_now_price_sun !== null && a.buy_now_available && (
+        <p style={{ marginTop: 6, color: 'var(--text-secondary)', fontSize: 15 }}>
+          Or buy it now for <strong>{coinLabel(a.buy_now_price_sun, locale)} TRX</strong>
+        </p>
+      )}
+
       {a.product.description && (
         <p style={{ marginTop: 12, color: 'var(--text-secondary)', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
           {a.product.description}

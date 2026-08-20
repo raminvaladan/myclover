@@ -65,6 +65,49 @@ export interface AuctionReputation {
   in_flight: number
 }
 
+/**
+ * `seller_review_stats()`, A5. The SUBJECTIVE record — shown BESIDE `AuctionReputation`, never
+ * instead of it.
+ *
+ * 🩸 `average` is `null` when there are no ratings, and it must stay null all the way to the pixel.
+ * A brand-new seller and a seller everybody hated are different facts; rendering the first as an
+ * empty five-star row is an accusation the data does not support, and rendering `0` is worse. That
+ * is P2's `hasTrackRecord()` scar in its second form — see `SellerRecord` in `AuctionClient`.
+ */
+export interface AuctionReviews {
+  count: number
+  average: number | null
+  five: number
+  four: number
+  three: number
+  two: number
+  one: number
+  latest: string | null
+}
+
+/**
+ * One question on a listing. A5.
+ *
+ * 🎯 **There is no asker here, and there never will be** — not a username, not even a sequence
+ * number. A2 made bidders permanently anonymous so that naming losers beside what they were willing
+ * to pay could not publish somebody's budget; a question with a handle, on a page that also shows the
+ * bid history, lets a reader align the two lists and undoes it. `is_you` is the only identity in this
+ * shape, and it is served to one person about themselves.
+ *
+ * 🩸 A `pending` question is PRIVATE: `AuctionBoardService` serves it only to its asker, the seller
+ * and an admin. Answering is what publishes the pair, which is why `answer` and `answered_at` are
+ * both null on everything a stranger can see.
+ */
+export interface AuctionQuestion {
+  id: string
+  body: string
+  answer: string | null
+  status: 'pending' | 'answered'
+  created_at: string
+  answered_at: string | null
+  is_you: boolean
+}
+
 export interface AuctionProduct {
   id: string
   title: string
@@ -125,14 +168,37 @@ export interface AuctionBoard {
   /** Whether a reserve exists — never its value. A reserve whose number is public is not a reserve. */
   has_reserve: boolean
   reserve_met: boolean
+  /**
+   * A5 — the seller's OWN reserve, served to the seller and to an admin and to nobody else.
+   *
+   * 🩸 Not a hole in the rule above: the seller typed this number, and showing them how far the
+   * board is from their own floor is the whole of "reserve UX" on their side. `AuctionBoardService`
+   * scopes it, because RLS cannot hide a column.
+   */
+  your_reserve_sun: number | null
+  /** A5 — the instant price. `null` when the seller did not set one, which is the norm. */
+  buy_now_price_sun: number | null
+  /**
+   * A5 — whether the instant price is still on offer.
+   *
+   * 🩸 A PREDICTION, exactly as `min_next_sun` is: the rule is decided by `auction_buy_now()` under
+   * the row lock, and the board can move between this read and the press. When it does, the server
+   * answers `buy_now_closed` and THAT is the truth. The rule itself: with no reserve the option dies
+   * on the first bid; with a reserve it survives until the reserve is met.
+   */
+  buy_now_available: boolean
   bid_count: number
   bidder_count: number
   /** A3: how many people are watching. A COUNT and never a list. */
   watch_count: number
   seller: AuctionSeller
   reputation: AuctionReputation | null
+  /** A5. The stars, beside the record — never instead of it. */
+  reviews: AuctionReviews | null
   product: AuctionProduct
   bids: AuctionBid[]
+  /** A5. Answered pairs for everybody; a pending question only to its asker, the seller and an admin. */
+  questions: AuctionQuestion[]
   you: AuctionYou
   /** Named only to the seller, the winner and an admin. To everybody else: the price, and nothing more. */
   winner: { username?: string | null; display_name?: string | null; avatar_url?: string | null; amount_sun: number; is_you?: boolean } | null
@@ -176,6 +242,9 @@ export interface AuctionCard {
   bid_increment_sun: number
   has_reserve: boolean
   reserve_met: boolean
+  /** A5. Both, because a "Buy it now" badge on a card whose option has closed is a broken promise. */
+  buy_now_price_sun: number | null
+  buy_now_available: boolean
   bid_count: number
   watch_count: number
   watching: boolean
@@ -215,6 +284,15 @@ export async function listPublicAuctions(opts: {
   sort?: AuctionSort
   page?: number
   pageSize?: number
+  /**
+   * A5 — one seller's live listings, by username. What makes `/u/[username]` a seller page.
+   *
+   * 🩸 It goes through THIS endpoint rather than a new "seller's listings" reader, because the
+   * `auctions_enabled` switch is inside this query. A second reader would have had to restate the
+   * switch, and a restated switch is a switch that can be forgotten — the profile would then publish
+   * auctions from a section the operator had switched off.
+   */
+  seller?: string
 } = {}): Promise<AuctionPage> {
   const qs = new URLSearchParams()
   if (opts.category) qs.set('category', opts.category)
@@ -222,6 +300,7 @@ export async function listPublicAuctions(opts: {
   if (opts.sort) qs.set('sort', opts.sort)
   if (opts.page) qs.set('page', String(opts.page))
   if (opts.pageSize) qs.set('pageSize', String(opts.pageSize))
+  if (opts.seller) qs.set('seller', opts.seller)
 
   try {
     const res = await fetch(`${API}/api/v1/auctions?${qs}`, { cache: 'no-store' })

@@ -120,3 +120,28 @@
 .cl-al-pager a { color: var(--text-primary); text-decoration: none; padding: 8px 14px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; background: var(--bg-card, #fff); }
 .cl-al-pager span[aria-disabled] { color: var(--text-secondary); opacity: .4; padding: 8px 14px; }
 .cl-al-page { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+/* ═════════════════════════════ A5 ═════════════════════════════ */
+
+/* The Buy-It-Now line on a card. 🩸 Rendered only when the option is still OPEN — a badge on a card
+   whose Buy-It-Now has already closed is a promise the item page then breaks, and a card is where a
+   stale promise survives longest because it does not tick. */
+.cl-al-bin {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--brand-primary, #16a34a);
+  font-weight: 600;
+}
+
+/* "Save this search". A LINK, not a button — this whole listing is server-rendered and a client
+   component here would force a `<Suspense>` boundary that never reveals (see `AuctionsGrid`). It
+   carries the search to `/my-auctions`, which is a client page and can save it. */
+.cl-al-save {
+  margin-inline-start: auto;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.cl-al-save:hover { color: var(--text-primary); }

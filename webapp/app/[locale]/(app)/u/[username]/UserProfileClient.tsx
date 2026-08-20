@@ -12,6 +12,7 @@ import CreatorBadge from '@/components/ui/CreatorBadge'
 import PageLoader from '@/components/PageLoader'
 import LotteryCard from '@/components/ui/LotteryCard'
 import { proIdSet } from '@/lib/pro'
+import { coinLabel, listPublicAuctions, type AuctionCard } from '@/lib/marketplace/auctions'
 
 const GREEN = '#1C3F2A', GREEN_MID = '#2E6B50', GOLD = '#C79226', GOLD_LITE = '#E8C578'
 
@@ -34,6 +35,27 @@ interface PublicProfile {
   is_self: boolean
   is_pro: boolean
   hosted_lotteries: HostedLottery[]
+  /**
+   * Marketplace A5 — what makes this page the SELLER page.
+   *
+   * ⚠️ Two records side by side, and the pairing is the point. `delivered` / `failed` /
+   * `disputed_lost` / `strikes` / `in_flight` are the OBJECTIVE one (`seller_fulfilment_stats`,
+   * live since M4); the stars are the SUBJECTIVE one (`seller_review_stats`, A5). Stars never
+   * replace the record: a brand-new seller and a seller who failed everything both read 0, so an
+   * empty five-star row is an accusation the data does not make. `review_average` is null when
+   * nobody has rated them, and it stays null all the way to the pixel.
+   */
+  seller_record: SellerRecord | null
+}
+
+interface SellerRecord {
+  delivered: number
+  failed: number
+  disputed_lost: number
+  strikes: number
+  in_flight: number
+  review_count: number
+  review_average: number | null
 }
 
 interface HostedLottery {
@@ -93,6 +115,17 @@ export default function UserProfileClient({ username }: { username: string }) {
   const [modalPage, setModalPage] = useState(1)
   const [proIds, setProIds] = useState<Set<string>>(new Set())
   const [lotteryTab, setLotteryTab] = useState<'active' | 'closed' | null>(null)
+  /**
+   * Marketplace A5 — this seller's live auctions.
+   *
+   * 🩸 Read through `listPublicAuctions({ seller })`, i.e. the SAME endpoint the public list uses,
+   * and not through a new "seller's listings" reader. The `auctions_enabled` switch lives inside
+   * that query; a second reader would have had to restate it, and a restated switch is a switch that
+   * can be forgotten — this profile would then publish auctions from a section the operator had
+   * switched off. While the surface is dark it answers an empty page, so this block simply does not
+   * render, which is exactly what a dark section should look like from a profile.
+   */
+  const [listings, setListings] = useState<AuctionCard[]>([])
 
   const loadProfile = useCallback(async () => {
     setLoading(true)
@@ -111,6 +144,18 @@ export default function UserProfileClient({ username }: { username: string }) {
   useEffect(() => {
     document.documentElement.classList.add('ssr-hydrated')
   }, [])
+
+  // A5. Its own effect, and its own failure mode: losing the listings must never take the profile
+  // down with them — `listPublicAuctions` already returns an empty page rather than throwing, and
+  // this is the second half of that posture.
+  useEffect(() => {
+    let live = true
+    void (async () => {
+      const page = await listPublicAuctions({ seller: username, pageSize: 12 })
+      if (live) setListings(page.items)
+    })()
+    return () => { live = false }
+  }, [username])
 
   useEffect(() => {
     const init = async () => {
@@ -209,6 +254,13 @@ export default function UserProfileClient({ username }: { username: string }) {
   const shownLots = tab === 'active' ? activeLots : closedLots
   const isClosedStatus = (s: string) => s !== 'active' && s !== 'drawing'
 
+  // A5. 🩸 The `hasTrackRecord()` rule from P2, restated where it is used: a record is worth showing
+  // only when it says something. `delivered + failed > 0` means deliveries have actually settled;
+  // strikes and reviews each count on their own. Everything else renders nothing, because "0
+  // delivered" on somebody's first listing is an accusation the data does not support.
+  const sr = profile.seller_record
+  const sellerRecord = sr && (sr.delivered + sr.failed > 0 || sr.strikes > 0 || sr.review_count > 0) ? sr : null
+
   return (
     <Shell>
       <div className="px-4 pt-5 max-w-2xl mx-auto space-y-5">
@@ -295,6 +347,83 @@ export default function UserProfileClient({ username }: { username: string }) {
             </button>
           ))}
         </div>
+
+        {/* ── A5: the seller record ───────────────────────────────────────────────────────────────
+            Rendered only when there is something to say. 🩸 `hasRecord` is the P2 `hasTrackRecord()`
+            rule, kept: a brand-new seller and a seller who failed everything both have
+            `delivered = 0`, so "0 delivered" on a first-timer is an accusation the data does not
+            support. Silence is the honest state, and it is also what a profile looked like before
+            this phase. */}
+        {sellerRecord && (
+          <div className="rounded-2xl px-4 py-3.5" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+            <p className="text-xs font-semibold mb-2" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>
+              {t('seller.heading')}
+            </p>
+
+            {/* The stars, above — what a stranger looks for first. Only when somebody has actually
+                rated them; `review_average` is null otherwise, and it is never coalesced to 0. */}
+            {sellerRecord.review_count > 0 && sellerRecord.review_average !== null && (
+              <p className="flex items-center gap-2 mb-1.5">
+                <span aria-hidden style={{ color: GOLD, fontSize: 17, letterSpacing: 1 }}>
+                  {'★'.repeat(Math.round(sellerRecord.review_average))}
+                  {'☆'.repeat(5 - Math.round(sellerRecord.review_average))}
+                </span>
+                <span className="font-bold tabular-nums" style={{ color: 'var(--text-primary)', fontSize: 15 }}>
+                  {sellerRecord.review_average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                </span>
+                <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  {t('seller.reviews', { count: sellerRecord.review_count })}
+                </span>
+              </p>
+            )}
+
+            {/* And the objective record beneath it, always — the stars are ON TOP of this, never
+                instead of it. `in_flight` is BUSY, not suspect, and the wording keeps saying so. */}
+            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+              {t('seller.delivered', {
+                delivered: sellerRecord.delivered,
+                settled: sellerRecord.delivered + sellerRecord.failed,
+              })}
+              {sellerRecord.in_flight > 0 && <> {' · '}{t('seller.inFlight', { count: sellerRecord.in_flight })}</>}
+              {sellerRecord.strikes > 0 && (
+                <> {' · '}<span style={{ color: 'var(--err, #d94b4b)' }}>{t('seller.strikes', { count: sellerRecord.strikes })}</span></>
+              )}
+            </p>
+          </div>
+        )}
+
+        {/* ── A5: this seller's live auctions ─────────────────────────────────────────────────────
+            The other half of "a seller page is the profile plus their listings". Empty while the
+            auction surface is dark, which renders nothing at all rather than an empty heading. */}
+        {listings.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold mb-2.5 px-1" style={{ color: 'var(--text-secondary)', letterSpacing: '0.08em' }}>
+              {t('seller.listings')}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {listings.map(a => (
+                <a key={a.id} href={`${lp}/auction/${a.id}`}
+                  className="flex items-center gap-3 rounded-2xl p-2.5"
+                  style={{ background: 'var(--bg-card)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}>
+                  {a.image
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={a.image} alt="" width={52} height={52} className="rounded-xl" style={{ objectFit: 'cover' }} />
+                    : <span className="rounded-xl" style={{ width: 52, height: 52, background: 'var(--bg-input)' }} />}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold truncate">{a.title}</span>
+                    {/* ONE price expression, the same one every other auction surface uses. */}
+                    <span className="block text-xs" style={{ color: 'var(--text-secondary)' }}>
+                      {coinLabel(a.current_bid_sun ?? a.start_price_sun, locale)} TRX
+                      {a.buy_now_available && a.buy_now_price_sun !== null && (
+                        <> {' · '}{t('seller.buyNow', { price: coinLabel(a.buy_now_price_sun, locale) })}</>
+                      )}
+                    </span>
+                  </span>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* ── Lotteries (Active / Closed tabs) ── */}
         {profile.hosted_lotteries.length > 0 ? (

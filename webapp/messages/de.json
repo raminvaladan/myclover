@@ -978,7 +978,16 @@
       "closed": "Beendet"
     },
     "noActiveLotteries": "Keine aktiven Lotterien",
-    "noClosedLotteries": "Keine vergangenen Lotterien"
+    "noClosedLotteries": "Keine vergangenen Lotterien",
+    "seller": {
+      "heading": "ALS VERKÄUFER",
+      "reviews": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
+      "delivered": "{delivered} von {settled} geliefert",
+      "inFlight": "Gerade unterwegs: {count}",
+      "strikes": "Verstöße dieses Verkäufers: {count}",
+      "listings": "IN DER AUKTION",
+      "buyNow": "Sofortkauf {price} TRX"
+    }
   },
   "messages": {
     "title": "Nachrichten",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "Stattgegeben — dem Gewinner wird stattdessen der Wert ausgezahlt.",
         "redraw": "Das Paket kam zum Verkäufer zurück, daher wird diese Verlosung erneut gezogen."
       }
+    },
+    "review": {
+      "title": "Diesen Verkäufer bewerten",
+      "hint": "Der Artikel ist angekommen, also kannst du sagen, wie es lief. Käufer sehen es bei seinen Angeboten.",
+      "stars": "Deine Bewertung",
+      "words": "Noch etwas hinzuzufügen?",
+      "placeholder": "Wie war der Artikel, und wie wurde er verschickt?",
+      "permanent": "Du kannst jede Lieferung einmal bewerten, und die Bewertung bleibt im Profil des Verkäufers.",
+      "submit": "Bewertung abgeben",
+      "sending": "Wird gesendet…",
+      "yours": "Deine Bewertung",
+      "outOfFive": "{stars} von 5",
+      "errors": {
+        "already_reviewed": "Du hast diese Lieferung bereits bewertet.",
+        "not_the_buyer": "Nur wer den Artikel erhalten hat, kann ihn bewerten.",
+        "not_deliverable": "Diese Lieferung kann noch nicht bewertet werden.",
+        "moderation": "Diese Formulierung ist hier nicht erlaubt. Bitte formuliere sie um.",
+        "invalid": "Wähle eine Bewertung von einem bis fünf Sternen."
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "Aktuell unterwegs: {count}",
       "strikes": "Verstöße dieses Verkäufers: {count}",
       "firstItem": "Sein erster Artikel — es gibt noch keine Lieferhistorie.",
-      "escrowPromise": "Der Gewinnbetrag wird treuhänderisch verwahrt, bis der Gewinner den Erhalt des Artikels bestätigt."
+      "escrowPromise": "Der Gewinnbetrag wird treuhänderisch verwahrt, bis der Gewinner den Erhalt des Artikels bestätigt.",
+      "reviewCount": "{count, plural, one {# Bewertung} other {# Bewertungen}}",
+      "noReviews": "Noch hat kein Käufer bewertet."
     },
     "history": {
       "title": "Gebotsverlauf",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "Gebote steigen in Schritten von {step} TRX.",
       "summaryReserve": "Unter Ihrem Mindestpreis wird nicht verkauft.",
       "summaryNoReserve": "Kein Mindestpreis — der Höchstbietende erhält den Zuschlag.",
-      "summaryFee": "Die Plattform behält ihre Provision vom Verkauf ein; der Rest gehört Ihnen, sobald der Käufer den Erhalt des Artikels bestätigt."
+      "summaryFee": "Die Plattform behält ihre Provision vom Verkauf ein; der Rest gehört Ihnen, sobald der Käufer den Erhalt des Artikels bestätigt.",
+      "buyNow": "Sofortkaufpreis",
+      "buyNowHint": "Lass jemanden die Auktion vorzeitig beenden, indem er das zahlt. Leer lassen für keinen Sofortpreis.",
+      "buyNowTooLow": "Ein Sofortkaufpreis darf nicht unter dem Startpreis liegen.",
+      "buyNowBelowReserve": "Ein Sofortkaufpreis darf nicht unter deinem Mindestpreis liegen — der Artikel würde zu einem Preis verkauft, den du gerade abgelehnt hast.",
+      "buyNowRuleNoReserve": "Ohne Mindestpreis verschwindet der Sofortpreis, sobald jemand bietet.",
+      "buyNowRuleReserve": "Mit Mindestpreis bleibt der Sofortpreis verfügbar, bis die Gebote deinen Mindestpreis erreichen.",
+      "reserveConsequence": "Erreichen die Gebote deinen Mindestpreis nie, wird der Artikel nicht verkauft und das Geld aller Bieter wird freigegeben.",
+      "summaryBuyNow": "Jemand kann sie vorzeitig für {price} TRX beenden."
     },
     "secondChance": {
       "title": "Der Artikel gehört Ihnen, wenn Sie ihn noch möchten",
@@ -2976,6 +3014,67 @@
         "gone": "Diese Auktion ist nicht mehr verfügbar.",
         "generic": "Das konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
       }
+    },
+    "buyNow": {
+      "price": "Oder jetzt für {price} TRX kaufen",
+      "priceClosed": "Sofortkauf für {price} TRX — nicht mehr verfügbar",
+      "card": "Sofortkauf {price} TRX",
+      "lead": "Jetzt für {price} TRX kaufen",
+      "explainer": "Das beendet die Auktion sofort und du zahlst den Preis des Verkäufers. Der Betrag wird sofort in deiner Wallet reserviert und bleibt treuhänderisch hinterlegt, bis du den Erhalt bestätigst.",
+      "button": "Sofort kaufen — {price} TRX",
+      "confirmQuestion": "Auktion beenden und das für {price} TRX kaufen?",
+      "confirm": "Ja, kaufen",
+      "cancel": "Noch nicht",
+      "outcome": {
+        "ok": "Es gehört dir. Die Auktion ist beendet und wir ziehen deine Zahlung gerade ein — sobald sie abgerechnet ist, fragen wir nach deiner Lieferadresse.",
+        "closed": "Seit dem Laden dieser Seite hat jemand geboten, deshalb ist der Sofortpreis nicht mehr verfügbar. Bieten kannst du weiterhin.",
+        "insufficient": "In deiner Wallet ist nicht genug verfügbar, um das direkt zu kaufen.",
+        "gone": "Dieser Artikel hat keinen Sofortpreis mehr.",
+        "tooSmall": "Der Sofortpreis dieses Angebots ist zu klein für eine sichere Abwicklung. Es wurde nichts abgebucht — bitte sag dem Verkäufer Bescheid."
+      }
+    },
+    "reserveExplainer": "Der Verkäufer hat einen Mindestpreis festgelegt, den er akzeptiert. Solange die Gebote ihn nicht erreichen, muss der Artikel nicht verkauft werden.",
+    "yourReserve": "Dein Mindestpreis: {reserve} TRX",
+    "reserveGap": "Noch {gap} TRX",
+    "qna": {
+      "title": "Fragen zu diesem Artikel",
+      "none": "Bisher wurde keine Frage beantwortet.",
+      "ask": "Frage senden",
+      "askLabel": "Den Verkäufer fragen",
+      "askPlaceholder": "Gibt es etwas, das du vor dem Bieten wissen musst?",
+      "askNote": "Das sieht nur der Verkäufer. Antwortet er, erscheinen deine Frage und seine Antwort hier — dein Name nie.",
+      "asked": "Gesendet. Der Verkäufer sieht sie, und wir sagen dir Bescheid, wenn er antwortet.",
+      "answered": "Beantwortet. Frage und Antwort stehen jetzt im Angebot.",
+      "dismissed": "Verworfen. Niemand sonst hat sie je gesehen.",
+      "tooMany": "Du hast bereits drei unbeantwortete Fragen zu diesem Angebot. Warte auf eine Antwort, bevor du erneut fragst.",
+      "ownAuction": "Das ist dein eigenes Angebot.",
+      "closed": "Diese Auktion nimmt keine Fragen mehr an.",
+      "alreadyResolved": "Diese Frage wurde bereits erledigt.",
+      "notSeller": "Nur der Verkäufer kann Fragen zu diesem Angebot beantworten.",
+      "generic": "Das konnte nicht gesendet werden. Bitte versuche es erneut.",
+      "pendingSeller": "Wartet auf dich. Niemand sonst sieht das, bis du antwortest.",
+      "pendingAsker": "Wartet auf den Verkäufer. Niemand sonst sieht das bisher.",
+      "youAsked": "Du hast gefragt",
+      "someoneAsked": "Jemand hat gefragt",
+      "sellerSaid": "Der Verkäufer",
+      "answer": "Antworten und veröffentlichen",
+      "answerPlaceholder": "Deine Antwort…",
+      "answerNote": "Mit dem Antworten stehen die Frage und deine Antwort für alle im Angebot. Der Name des Fragenden erscheint nie.",
+      "dismiss": "Verwerfen",
+      "signInToAsk": "Melde dich an, um den Verkäufer zu fragen."
+    },
+    "mine": {
+      "title": "Meine Auktionen",
+      "subtitle": "Deine gespeicherten Suchen und die Artikel, die du beobachtest.",
+      "searches": "Gespeicherte Suchen",
+      "noSearches": "Noch nichts gespeichert.",
+      "browse": "Auktionen ansehen",
+      "watching": "Beobachtet",
+      "noWatching": "Du beobachtest noch nichts.",
+      "everything": "Alles",
+      "saveThis": "Diese Suche speichern",
+      "save": "Speichern",
+      "nameIt": "Nenn sie"
     }
   }
 }

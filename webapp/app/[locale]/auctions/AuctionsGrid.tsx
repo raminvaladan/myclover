@@ -72,6 +72,16 @@ export default async function AuctionsGrid({
     return s ? `${base}?${s}` : base
   }
 
+  // The same parts the saved-search row stores. `/my-auctions` re-renders them into whatever the
+  // listing route looks like next year — which is why a URL is not what gets saved.
+  const saveHref = (() => {
+    const p = new URLSearchParams({ save: '1' })
+    if (q) p.set('q', q)
+    if (category) p.set('category', category)
+    if (sort !== 'ending') p.set('sort', sort)
+    return `/my-auctions?${p.toString()}`
+  })()
+
   const SORTS: { key: AuctionSort; label: string }[] = [
     { key: 'ending', label: t('sort.ending') },
     { key: 'new', label: t('sort.newest') },
@@ -118,6 +128,18 @@ export default async function AuctionsGrid({
             : <a key={s.key} className="cl-al-sort" href={href({ key: undefined, sort: s.key === 'ending' ? undefined : s.key, page: undefined })}>{s.label}</a>
         ))}
         <span className="cl-al-count">{t('resultCount', { count: data.total })}</span>
+
+        {/* ── A5: save this search ────────────────────────────────────────────────────────────────
+            🩸 A LINK, not a button, and that is a constraint rather than a preference. This page is
+            100% server (see the file header): a client component here forces a `<Suspense>` boundary
+            that never reveals and strands the grid in a hidden div. So the search travels in a URL to
+            `/my-auctions`, which IS a client page, and is named and saved there.
+
+            It is rendered for everybody, including a logged-out visitor: `/my-auctions` is in
+            `protectedRoutes`, so they are sent to /login and land back on a page that still has their
+            search in its query string. Hiding the link from them would need a session on a server
+            component that deliberately has none. */}
+        <a className="cl-al-save" href={saveHref}>{t('mine.saveThis')}</a>
       </nav>
 
       {data.items.length === 0 ? (

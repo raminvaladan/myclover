@@ -102,6 +102,31 @@ public sealed class FollowService(Db db, NotificationService notifications)
                         then exists (select 1 from follows where follower_id = @viewer::uuid and following_id = p.id)
                         else false end,
                    'is_self', coalesce(@viewer::uuid = p.id, false),
+                   -- Marketplace A5 — the seller record, so `/u/[username]` IS the seller page.
+                   --
+                   -- 🩸 Deliberately NOT a new `/seller/[id]` route. One person with two public pages
+                   -- is two pages that disagree the moment either is edited, and this profile already
+                   -- carries their name, their avatar and what they have hosted.
+                   --
+                   -- ⚠️ Two records, side by side, and that pairing is the point. `seller_fulfilment_stats`
+                   -- is the OBJECTIVE one (delivered / failed / disputed / strikes / in flight);
+                   -- `seller_review_stats` is the SUBJECTIVE one. Stars never replace the record —
+                   -- P2's `hasTrackRecord()` scar: a new seller and a seller who failed everything
+                   -- both read 0, so an empty five-star row is an accusation the data does not make.
+                   -- `average` stays NULL when there are no reviews for exactly that reason.
+                   --
+                   -- No feature switch, on purpose: a fulfilment is opened by BOTH product lines, and
+                   -- the product-prize lottery has been live since P1. The seller's LISTINGS are a
+                   -- different question and go through the auction list endpoint, which is where the
+                   -- `auctions_enabled` switch lives.
+                   'seller_record', (select json_build_object(
+                        'delivered', f.delivered, 'failed', f.failed,
+                        'disputed_lost', f.disputed_lost, 'strikes', f.strikes, 'in_flight', f.in_flight,
+                        'review_count', r.res_count, 'review_average', r.res_average,
+                        'five', r.res_five, 'four', r.res_four, 'three', r.res_three,
+                        'two', r.res_two, 'one', r.res_one)
+                      from public.seller_fulfilment_stats(p.id) f,
+                           public.seller_review_stats(p.id) r),
                    'hosted_lotteries', coalesce((
                         select json_agg(json_build_object(
                             'id', l.id, 'title', l.title, 'description', l.description,

@@ -73,7 +73,10 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
         [FromQuery] string? sort = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 24,
-        [FromQuery] bool watching = false)
+        [FromQuery] bool watching = false,
+        // Marketplace A5. A seller's own listings, by username — this is what makes `/u/[username]`
+        // a seller page without minting a second identity surface at `/seller/[id]`.
+        [FromQuery] string? seller = null)
     {
         var order = sort?.Trim().ToLowerInvariant() switch
         {
@@ -86,7 +89,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
         // ignored rather than refused, because it is a filter and not a permission.
         return RawJson.Ok(await board.ListJsonAsync(
             User.UserId(), category, q, order, page, pageSize,
-            watching && User.UserId() is not null, ct));
+            watching && User.UserId() is not null, seller, ct));
     }
 
     /// <summary>
@@ -215,12 +218,126 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
         return Ok(new { outcome = r.Outcome, amount_sun = r.AmountSun, available_sun = r.AvailableSun });
     }
 
+    /* ═══════════════════════════ A5 ═══════════════════════════ */
+
+    /// <summary>
+    /// Buy the item outright, ending the auction now. Marketplace A5.
+    ///
+    /// <para><b>🩸 There is no body, and that is deliberate.</b> The price is the seller's, on the
+    /// auction row — a client that sent an amount would be a client that could send a different one,
+    /// and the whole point of a Buy-It-Now is that the price is not negotiable. The confirmation the
+    /// buyer sees comes from the board they were already reading.</para>
+    ///
+    /// <para><b>It is a CAPTURE, not a bid.</b> <c>auction_buy_now()</c> takes a hold, marks a bid
+    /// <c>won</c>, sets <c>settling</c> and stops; A4's settlement sweeper collects on the next tick.
+    /// Routing this through the bid route would have created a second way to close an auction.</para>
+    ///
+    /// <para>Every refusal comes back as a 200 with a token — <c>buy_now_closed</c> (somebody has
+    /// bid, so the option is gone), <c>board_moved:&lt;bid&gt;</c>, <c>insufficient</c>,
+    /// <c>no_buy_now</c>, <c>own_auction</c>, <c>auction_ended</c>,
+    /// <c>below_settlement_floor:&lt;floor&gt;</c>. Rule 9: these are decisions the engine returned
+    /// after doing real work, not faults.</para>
+    /// </summary>
+    [HttpPost("{id:guid}/buy-now")]
+    [AllowAnonymous]
+    public async Task<IActionResult> BuyNow(Guid id, CancellationToken ct)
+    {
+        var r = await auctions.BuyNowAsync(id, User.UserId(), ct);
+        return Ok(new { outcome = r.Outcome, amount_sun = r.AmountSun, available_sun = r.AvailableSun });
+    }
+
+    /// <summary>What somebody asks about a listing. Plain text; the API moderates it.</summary>
+    public sealed record AskRequest(string Body);
+
+    /// <summary>
+    /// Ask the seller a question. Marketplace A5.
+    ///
+    /// <para><b>🩸 The question is PRIVATE until the seller answers it</b>, and the asker is never
+    /// named to anybody but an operator. A2 made bidders permanently anonymous so that naming losers
+    /// beside what they were willing to pay could not publish somebody's budget; a Q&amp;A that showed a
+    /// username on a page that also lists bids would let a reader align the two lists and undo it.</para>
+    ///
+    /// <para>Moderated with the platform's existing comment rules before it reaches the database — the
+    /// same <c>platform_settings.comment_moderation</c> row the admin panel edits. A rejection is a
+    /// 400 carrying the same sentence the lottery comment path uses.</para>
+    /// </summary>
+    [HttpPost("{id:guid}/questions")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Ask(Guid id, [FromBody] AskRequest body, CancellationToken ct)
+    {
+        var r = await auctions.AskQuestionAsync(id, User.UserId(), body.Body, ct);
+        return Ok(new { outcome = r.Outcome, question_id = r.QuestionId });
+    }
+
+    /// <summary>The seller's answer. Moderated exactly as the question is — it is public text too.</summary>
+    public sealed record AnswerRequest(string Body);
+
+    /// <summary>
+    /// Answer a question, which is what PUBLISHES the question and the answer as a pair.
+    /// Marketplace A5. Refused as a token (<c>not_the_seller</c>, <c>already_resolved:…</c>) rather
+    /// than an HTTP error, because both are answers rather than faults.
+    /// </summary>
+    [HttpPost("questions/{questionId:guid}/answer")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Answer(Guid questionId, [FromBody] AnswerRequest body, CancellationToken ct)
+        => Ok(new { outcome = await auctions.AnswerQuestionAsync(questionId, User.UserId(), body.Body, ct) });
+
+    /// <summary>Decline to answer. It stays private for ever, and the asker is not told. Marketplace A5.</summary>
+    [HttpPost("questions/{questionId:guid}/dismiss")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Dismiss(Guid questionId, CancellationToken ct)
+        => Ok(new { outcome = await auctions.DismissQuestionAsync(questionId, User.UserId(), ct) });
+
+    /// <summary>What a member saves. The query as PARTS — a stored URL would break with the route.</summary>
+    public sealed record SaveSearchRequest(string Label, string? Q, string? Category, string? Sort);
+
+    /// <summary>This member's saved searches. Marketplace A5.</summary>
+    [HttpGet("saved-searches")]
+    [AllowAnonymous]
+    public async Task<IActionResult> SavedSearches(CancellationToken ct)
+        => Ok(new
+        {
+            items = (await auctions.ListSavedSearchesAsync(User.UserId(), ct)).Select(s => new
+            {
+                id = s.Id, label = s.Label, q = s.Q, category = s.CategorySlug,
+                sort = s.Sort, created_at = s.CreatedAt,
+            }),
+        });
+
+    /// <summary>
+    /// Save a search. Marketplace A5.
+    ///
+    /// <para>Idempotent by the QUERY: saving the same list twice renames the existing row rather than
+    /// growing a second identical one. It notifies nobody — a saved search here is a bookmark, and
+    /// "email me when something matches" is a sweeper, a digest and a delivery preference, which is
+    /// its own phase rather than a field.</para>
+    /// </summary>
+    [HttpPost("saved-searches")]
+    [AllowAnonymous]
+    public async Task<IActionResult> SaveSearch([FromBody] SaveSearchRequest body, CancellationToken ct)
+        => Ok(new
+        {
+            id = await auctions.SaveSearchAsync(
+                User.UserId(), body.Label, body.Q, body.Category, body.Sort, ct),
+        });
+
+    /// <summary>Forget one. Scoped to its owner, so somebody else's id deletes nothing. Marketplace A5.</summary>
+    [HttpDelete("saved-searches/{searchId:guid}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> DeleteSavedSearch(Guid searchId, CancellationToken ct)
+    {
+        await auctions.DeleteSavedSearchAsync(searchId, User.UserId(), ct);
+        return Ok(new { deleted = true });
+    }
+
     /* ═══════════════════════════ A3 ═══════════════════════════ */
 
     /// <summary>What a seller posts to open an auction. Amounts in sun; the item already exists.</summary>
     public sealed record CreateRequest(
         Guid ProductId, long StartPriceSun, long? ReservePriceSun, long BidIncrementSun,
-        int DurationHours, DateTimeOffset? StartsAt);
+        int DurationHours, DateTimeOffset? StartsAt,
+        /// <summary>Marketplace A5. NULL = no instant purchase — the default, and the norm.</summary>
+        long? BuyNowPriceSun = null);
 
     /// <summary>
     /// List an auction over a product the caller already created. Marketplace A3.
@@ -236,7 +353,7 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     {
         var id = await auctions.CreateAsync(User.UserId(), User.Role(), new AuctionService.CreateAuctionInput(
             body.ProductId, body.StartPriceSun, body.ReservePriceSun, body.BidIncrementSun,
-            body.DurationHours, body.StartsAt), ct);
+            body.DurationHours, body.StartsAt, body.BuyNowPriceSun), ct);
         return RawJson.Created($$"""{"id":"{{id}}"}""");
     }
 

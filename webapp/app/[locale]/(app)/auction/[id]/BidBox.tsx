@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useLocale, useTranslations } from 'next-intl'
 import { coinLabel, parseCoinToSun, type AuctionBoard } from '@/lib/marketplace/auctions'
 import {
-  getAffordability, placeBid, retractBid, type Affordability,
+  buyNow, getAffordability, placeBid, retractBid, type Affordability,
 } from '@/lib/marketplace/auctions-client'
 
 /**
@@ -32,9 +32,15 @@ import {
  * from the token that came back — `too_low:<min>` carries the real minimum in it, and that number is
  * shown in preference to anything computed here.
  *
- * ── What is NOT here ────────────────────────────────────────────────────────────────────────────
- * Buy-It-Now is A5. The slot below the bid button is left for it deliberately, so A5 is an addition
- * rather than a redesign of a layout that never expected it.
+ * ── 🎯 Buy-It-Now, A5 — and it is a different KIND of press ─────────────────────────────────────
+ * A bid reserves money and waits for a clock. A Buy-It-Now **ends the auction on the press** and owes
+ * payment immediately, so it gets a confirmation step of its own: the first press shows the exact
+ * number and what it will do, the second commits. That is not decoration — it is the only
+ * irreversible button on this page, and every other irreversible control on this platform asks twice.
+ *
+ * 🩸 The two presses share one slot, so they carry DISTINCT `key`s. Two conditionally-rendered
+ * buttons in the same position are ONE DOM node to React, which keeps the click handler of the first
+ * across the swap — `react-conditional-button-slot-trap`, paid for once already on a wizard.
  */
 export default function BidBox({
   auction, onDone,
@@ -52,6 +58,8 @@ export default function BidBox({
   const [afford, setAfford] = useState<Affordability | null>(null)
   /** Distinguishes "not asked yet / could not tell" from "asked, and the answer is a number". */
   const [affordAsked, setAffordAsked] = useState(false)
+  /** A5. The Buy-It-Now confirmation step — see the file header for why it exists. */
+  const [confirmBuy, setConfirmBuy] = useState(false)
 
   const you = auction.you
   const minSun = you.min_next_sun
@@ -108,6 +116,31 @@ export default function BidBox({
     }
   }
 
+  /**
+   * A5. Take the seller's price and end the auction.
+   *
+   * 🩸 No amount is sent. The price is the seller's, on the auction row — a client that could send an
+   * amount could send a different one, and the whole meaning of a Buy-It-Now is that the price is not
+   * negotiable. `auction.buy_now_price_sun` here is for DISPLAY, and the server's own copy decides.
+   */
+  async function commitBuyNow() {
+    setBusy(true)
+    setOutcome(null)
+    try {
+      const r = await buyNow(auction.id)
+      setOutcome(`buynow:${r.outcome}`)
+      // Every outcome is worth a re-read: `ok` ended the auction, and a refusal usually means the
+      // board moved — which is exactly the thing the page must stop showing stale.
+      await onDone()
+      void getAffordability(auction.id).then(setAfford)
+    } catch (e) {
+      setOutcome(`error:${e instanceof Error ? e.message : ''}`)
+    } finally {
+      setBusy(false)
+      setConfirmBuy(false)
+    }
+  }
+
   async function retract() {
     setBusy(true)
     setOutcome(null)
@@ -150,6 +183,31 @@ export default function BidBox({
       }
     }
     if (token.startsWith('auction_not_live:')) return { tone: 'warn', text: t('bidBox.outcome.notLive') }
+    // A5. Buy-It-Now answers on its own channel: the same words would be wrong for it ("ok" here
+    // means the auction is OVER and you owe money, not "your bid is in").
+    if (token.startsWith('buynow:')) {
+      const r = token.slice(7)
+      if (r === 'ok') return { tone: 'ok', text: t('buyNow.outcome.ok') }
+      // The board moved between the read and the press — which is the whole reason
+      // `buy_now_available` is documented as a prediction rather than a permission.
+      if (r === 'buy_now_closed' || r.startsWith('board_moved:')) {
+        return { tone: 'warn', text: t('buyNow.outcome.closed') }
+      }
+      if (r === 'insufficient') return { tone: 'bad', text: t('buyNow.outcome.insufficient') }
+      if (r === 'no_buy_now') return { tone: 'warn', text: t('buyNow.outcome.gone') }
+      if (r === 'own_auction') return { tone: 'bad', text: t('bidBox.outcome.ownAuction') }
+      if (r === 'auction_ended' || r.startsWith('auction_not_live:')) {
+        return { tone: 'warn', text: t('bidBox.outcome.ended') }
+      }
+      if (r === 'account_blocked') return { tone: 'bad', text: t('bidBox.outcome.blocked') }
+      // 🩸 Its own sentence, not `generic`. A settlement floor refusal is the platform's fault, not
+      // the buyer's, and telling them "something went wrong" would send them to support over a
+      // listing that should never have been accepted.
+      if (r.startsWith('below_settlement_floor:')) {
+        return { tone: 'bad', text: t('buyNow.outcome.tooSmall') }
+      }
+      return { tone: 'warn', text: t('bidBox.outcome.generic') }
+    }
     switch (token) {
       case 'ok':               return { tone: 'ok',   text: t('bidBox.outcome.ok') }
       // Not an error: the engine did real work, raised the board and recorded the attempt. The
@@ -241,7 +299,53 @@ export default function BidBox({
         {busy ? t('bidBox.working') : you.is_top ? t('bidBox.raiseMax') : t('bidBox.submit')}
       </button>
 
-      {/* A5's Buy-It-Now lands here. Leaving the slot is what keeps A5 an addition, not a redesign. */}
+      {/* ── A5: Buy-It-Now ──────────────────────────────────────────────────────────────────────
+          The slot A2 left. `buy_now_available` is the server's PREDICTION of its own rule (no
+          reserve ⇒ the option dies on the first bid; a reserve ⇒ it survives until the reserve is
+          met) — so this can disappear between two polls, and the `buy_now_closed` token is what
+          settles it if somebody presses in that gap. */}
+      {auction.buy_now_available && auction.buy_now_price_sun !== null && (
+        <div className="cl-au-bin">
+          <p className="cl-au-bin-lead">
+            {t('buyNow.lead', { price: coinLabel(auction.buy_now_price_sun, locale) })}
+          </p>
+          {/* 🎯 Said BEFORE the press, not after. This is the only button on the page that ends the
+              auction, and a buyer who thought they were bidding would find they had bought. */}
+          <p className="cl-au-bin-note">{t('buyNow.explainer')}</p>
+
+          {confirmBuy
+            ? (
+              <div className="cl-au-bin-confirm">
+                <p className="cl-au-msg cl-au-msg--warn">
+                  {t('buyNow.confirmQuestion', { price: coinLabel(auction.buy_now_price_sun, locale) })}
+                </p>
+                {/* 🩸 Distinct keys across the swap — see the file header. Without them React keeps
+                    one DOM node and the first button's handler survives into the second. */}
+                <button
+                  key="cl-au-bin-commit"
+                  className="cl-au-cta cl-au-cta--buy"
+                  onClick={() => void commitBuyNow()}
+                  disabled={busy}
+                >
+                  {busy ? t('bidBox.working') : t('buyNow.confirm')}
+                </button>
+                <button className="cl-au-link" onClick={() => setConfirmBuy(false)} disabled={busy}>
+                  {t('buyNow.cancel')}
+                </button>
+              </div>
+            )
+            : (
+              <button
+                key="cl-au-bin-start"
+                className="cl-au-cta cl-au-cta--buy"
+                onClick={() => setConfirmBuy(true)}
+                disabled={busy}
+              >
+                {t('buyNow.button', { price: coinLabel(auction.buy_now_price_sun, locale) })}
+              </button>
+            )}
+        </div>
+      )}
 
       {you.can_retract && (
         <button className="cl-au-link" onClick={() => void retract()} disabled={busy}>

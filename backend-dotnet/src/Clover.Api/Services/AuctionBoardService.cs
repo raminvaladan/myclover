@@ -121,6 +121,35 @@ public sealed class AuctionBoardService(Db db)
                      ) order by i.sort_order, i.created_at), '[]'::json) as j
                 from public.product_images i, au
                where i.product_id = au.product_id
+            ),
+            -- A5. The Q&A, and the row set IS the projection rule.
+            --
+            -- 🩸 An ANSWERED question is public; a PENDING one is visible to its asker, to the seller
+            -- and to an admin, and to nobody else. That is the product decision — a question is
+            -- private until the seller answers it, and the answer publishes the pair — enforced here
+            -- rather than by a status filter in four different callers.
+            --
+            -- 🎯 And NOBODY is named, not even by a sequence number. A2 made bidders permanently
+            -- anonymous so that naming losers beside what they were willing to pay could not publish
+            -- somebody's budget; a question with a handle on the same page as the bid board would let
+            -- a reader align the two lists. The seller sees no name either — answering has never
+            -- needed one, and a seller who could align it is a reader who could. `is_you` is what
+            -- lets the asker find their own.
+            qna as (
+              select coalesce(json_agg(json_build_object(
+                       'id',          q.id,
+                       'body',        q.body,
+                       'answer',      q.answer,
+                       'status',      q.status,
+                       'created_at',  q.created_at,
+                       'answered_at', q.resolved_at,
+                       'is_you',      coalesce(q.asker_id = v.id, false)
+                     ) order by q.created_at), '[]'::json) as j
+                from public.auction_questions q, au, viewer v
+               where q.auction_id = au.id
+                 and (q.status = 'answered'
+                      or (q.status = 'pending'
+                          and (q.asker_id = v.id or au.seller_id = v.id or v.is_admin)))
             )
             select json_build_object(
               'id',                 au.id,
@@ -138,6 +167,27 @@ public sealed class AuctionBoardService(Db db)
               'has_reserve',        (au.reserve_price_sun is not null),
               'reserve_met',        (au.reserve_price_sun is null
                                      or coalesce(au.current_bid_sun, 0) >= au.reserve_price_sun),
+              -- 🩸 A5 — the ONE exception, and it is not a loosening of the rule above. The seller's
+              -- own reserve is the seller's own number: they typed it, and showing a seller how far
+              -- their board is from their own floor is the whole of "reserve UX" on their side. It is
+              -- scoped to them and to an admin, which is rule 7 doing its job — RLS cannot hide a
+              -- COLUMN, so "only its owner sees the reserve" has to live where a row becomes a
+              -- response. To every other viewer it is null, exactly as it has always been.
+              'your_reserve_sun',   case when v.is_admin or coalesce(au.seller_id = v.id, false)
+                                         then au.reserve_price_sun else null end,
+              -- A5 — the instant price, and whether it is still on offer.
+              'buy_now_price_sun',  au.buy_now_price_sun,
+              -- 🎯 A PREDICTION, restating what `auction_buy_now()` decides under the row lock —
+              -- exactly the relationship `min_next_sun` has with `claim_auction_bid`. The rule: with
+              -- no reserve the option dies on the first bid; with a reserve it survives until the
+              -- reserve is MET. The board can move between this read and the press, and when it does
+              -- the server's `buy_now_closed` token is the truth.
+              'buy_now_available',  (au.buy_now_price_sun is not null
+                                     and au.status = 'live'
+                                     and au.ends_at > now()
+                                     and (au.current_bid_sun is null
+                                          or (au.reserve_price_sun is not null
+                                              and au.current_bid_sun < au.reserve_price_sun))),
               'bid_count',          (select count(*) from public.auction_bids b where b.auction_id = au.id),
               'bidder_count',       (select count(*) from seq),
               -- A3: how many people are watching. A COUNT and never a list — a watcher is a person
@@ -156,6 +206,16 @@ public sealed class AuctionBoardService(Db db)
                                 'disputed_lost', r.disputed_lost, 'strikes', r.strikes,
                                 'in_flight', r.in_flight)
                                from public.seller_fulfilment_stats(au.seller_id) r),
+              -- A5 — the SUBJECTIVE layer, served BESIDE the objective record above and never
+              -- instead of it. ⚠️ `average` is NULL when there are no ratings, and it stays NULL all
+              -- the way to the UI: a brand-new seller and a seller everybody hated are different
+              -- facts, and coalescing to 0 hands the renderer a number that looks like the worst
+              -- possible score. P2's `hasTrackRecord()` scar, in its second form.
+              'reviews', (select json_build_object(
+                             'count', rv.res_count, 'average', rv.res_average,
+                             'five', rv.res_five, 'four', rv.res_four, 'three', rv.res_three,
+                             'two', rv.res_two, 'one', rv.res_one, 'latest', rv.res_latest)
+                            from public.seller_review_stats(au.seller_id) rv),
               'product', json_build_object(
                  'id',                  p.id,
                  'title',               p.title,
@@ -170,6 +230,9 @@ public sealed class AuctionBoardService(Db db)
                     'id', c.id, 'slug', c.slug, 'name', c.name, 'name_i18n', c.name_i18n, 'icon', c.icon) end
               ),
               'bids', (select j from hist),
+              -- A5. Answered pairs for everybody; a pending question only to its asker, the seller
+              -- and an admin. Nobody is named — see the `qna` CTE.
+              'questions', (select j from qna),
               'you', json_build_object(
                  'signed_in',  (v.id is not null),
                  'is_seller',  coalesce(au.seller_id = v.id, false),
@@ -260,7 +323,8 @@ public sealed class AuctionBoardService(Db db)
     /// </summary>
     public async Task<string> ListJsonAsync(
         string? viewerId, string? categorySlug, string? query, AuctionSort sort,
-        int page, int pageSize, bool watchedOnly = false, CancellationToken ct = default)
+        int page, int pageSize, bool watchedOnly = false, string? sellerUsername = null,
+        CancellationToken ct = default)
     {
         // Bounded here rather than trusted: `pageSize` comes off a query string, and an unbounded page
         // size is a way to ask the database for every auction ever listed in one request.
@@ -309,6 +373,15 @@ public sealed class AuctionBoardService(Db db)
                  and (not @watched or exists (
                         select 1 from public.auction_watchers w
                          where w.auction_id = a.id and w.user_id = v.id))
+                 -- 🩸 A5 — the seller filter, by USERNAME. It is what makes `/u/[username]` a seller
+                 -- page rather than minting a second identity surface at `/seller/[id]`, and it is
+                 -- here rather than in a new endpoint for one reason: the surface switch is in THIS
+                 -- query. A separate "seller's listings" reader would have had to restate it, and
+                 -- a restated switch is a switch that can be forgotten — the auction would then be
+                 -- published from somebody's profile while the section was dark.
+                 and (@seller::text is null or exists (
+                        select 1 from public.users su
+                         where su.id = a.seller_id and lower(su.username) = lower(@seller)))
             )
             select json_build_object(
               'total', (select count(*) from visible),
@@ -330,6 +403,17 @@ public sealed class AuctionBoardService(Db db)
                   'has_reserve',       (a.reserve_price_sun is not null),
                   'reserve_met',       (a.reserve_price_sun is null
                                         or coalesce(a.current_bid_sun, 0) >= a.reserve_price_sun),
+                  -- A5. The card carries the instant price AND whether it is still on offer, because
+                  -- a "Buy it now" badge on a card whose option has already closed is a promise the
+                  -- item page then breaks. Same predicate as the board — stated twice because a card
+                  -- is a different query, and asserted identical by the deploy probe.
+                  'buy_now_price_sun', a.buy_now_price_sun,
+                  'buy_now_available', (a.buy_now_price_sun is not null
+                                        and a.status = 'live'
+                                        and a.ends_at > now()
+                                        and (a.current_bid_sun is null
+                                             or (a.reserve_price_sun is not null
+                                                 and a.current_bid_sun < a.reserve_price_sun))),
                   'bid_count',   (select count(*) from public.auction_bids b where b.auction_id = a.id),
                   'watch_count', (select count(*) from public.auction_watchers w where w.auction_id = a.id),
                   'watching',    exists (select 1 from public.auction_watchers w
@@ -358,6 +442,7 @@ public sealed class AuctionBoardService(Db db)
                 cat = string.IsNullOrWhiteSpace(categorySlug) ? null : categorySlug.Trim(),
                 q = string.IsNullOrWhiteSpace(query) ? null : query.Trim(),
                 watched = watchedOnly,
+                seller = string.IsNullOrWhiteSpace(sellerUsername) ? null : sellerUsername.Trim(),
                 page,
                 size = pageSize,
                 off = (page - 1) * pageSize,

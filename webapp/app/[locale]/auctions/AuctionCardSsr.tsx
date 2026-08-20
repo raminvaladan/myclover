@@ -56,6 +56,14 @@ export default function AuctionCardSsr({
           <strong>{coinLabel(price, locale)} TRX</strong>
         </p>
 
+        {/* A5. 🩸 `buy_now_available`, not just `buy_now_price_sun !== null`. A "Buy it now" badge on
+            a card whose option has already closed — somebody bid, or the reserve was met — is a
+            promise the item page then breaks, and a card is exactly where a stale promise survives
+            longest because it does not tick. */}
+        {a.buy_now_available && a.buy_now_price_sun !== null && (
+          <p className="cl-al-bin">{t('buyNow.card', { price: coinLabel(a.buy_now_price_sun, locale) })}</p>
+        )}
+
         <p className="cl-al-meta">
           {a.bid_count === 0 ? t('noBids') : t('bidCount', { count: a.bid_count })}
           {/* Whether a reserve exists and whether it is met — never the number. */}

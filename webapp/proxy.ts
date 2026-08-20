@@ -22,10 +22,14 @@ import { isEnabled } from './i18n/config'
 // that then fails to load anything.
 // 🩸 `/fulfilments` (marketplace M3) was missing at first and the deploy probe caught it: the page
 // returned 200 to an unauthenticated request. No data leaked — the API refused — but it rendered a
-// broken shell. Note that `/transactions` and `/support` are still absent for the same reason and were
+// broken shell.
+// 🩸 `/my-auctions` (marketplace A5) is the saved-searches + watchlist page, and its NAME is the
+// point: it deliberately does NOT live under '/auctions', which is in `localizedRoutes` below and is
+// matched by prefix BEFORE any auth logic runs. An authed page there would be served with no guard.
+// The '/lottery' (public) vs '/lotteries' (authed) split is the same arrangement. Note that `/transactions` and `/support` are still absent for the same reason and were
 // left alone: that is pre-existing, and a middleware with site-wide blast radius should not be edited
 // beyond the page a feature phase actually added.
-const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding', '/play', '/fulfilments']
+const protectedRoutes = ['/dashboard', '/wallet', '/lotteries', '/creator', '/create', '/messages', '/admin', '/onboarding', '/play', '/fulfilments', '/my-auctions']
 const authRoutes = ['/login', '/register']
 
 // ── SEO Phase 5: i18n URL routing for PUBLIC pages ───────────────────────────────────────

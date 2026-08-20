@@ -226,3 +226,101 @@
 /* Accept must not be the same weight as No — but No must still be plainly reachable, because an
    offer with a deadline and a hidden decline is a dark pattern. */
 .cl-au-offer-actions .cl-au-cta { margin-top: 0; }
+
+/* ═════════════════════════════ A5 — eBay parity ═════════════════════════════
+   🎨 Same posture as everything above it: every hue is a token with a light fallback, and the three
+   that are not (--au-ok / --au-warn / --au-hot) are already declared on `.cl-au-wrap`. This page is
+   ivory — `dark-accents-dont-survive-a-light-theme` — so nothing here hard-codes a colour that
+   carries meaning. */
+
+/* ── Buy-It-Now ────────────────────────────────────────────────────────────────
+   The instant price on the price board. It sits under the bid figure and is deliberately QUIETER
+   than it: the auction is the product, and a Buy-It-Now that shouted louder than the live price
+   would turn every listing into a shop. */
+.cl-au-binline {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+/* Closed — somebody bid, or the reserve was met. Kept on the page rather than removed, because a
+   price that vanishes reads as a bug to whoever saw it a minute ago. */
+.cl-au-binline.is-closed { color: var(--text-secondary); text-decoration: line-through; opacity: .8; }
+
+/* The box in the bid panel. Separated by a rule rather than a border: it is a second way to do the
+   same thing, not a second offer. */
+.cl-au-bin {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, #e5e7eb);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cl-au-bin-lead { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.cl-au-bin-note { font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.cl-au-bin-confirm { display: flex; flex-direction: column; gap: 8px; }
+/* 🎯 The one irreversible button on this page. It is outlined rather than filled so it cannot be
+   mistaken for the bid button beside it — pressing the wrong one here buys an item. */
+.cl-au-cta--buy {
+  background: var(--surface-1, #fff);
+  color: var(--brand-primary, #16a34a);
+  border: 2px solid var(--brand-primary, #16a34a);
+}
+.cl-au-cta--buy:disabled { opacity: .5; }
+
+/* ── seller stars ──────────────────────────────────────────────────────────── */
+.cl-au-stars { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.cl-au-starrow { letter-spacing: 1px; font-size: 16px; line-height: 1; }
+/* An unfilled star is the border colour, not a lighter accent: a half-lit gold star row reads as a
+   rating of its own. */
+.cl-au-star { color: var(--border-color, #e5e7eb); }
+.cl-au-star.is-on { color: var(--brand-gold, #c79226); }
+.cl-au-star.is-half { color: var(--brand-gold, #c79226); opacity: .55; }
+.cl-au-stars-num { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+
+/* ── Q&A ───────────────────────────────────────────────────────────────────── */
+.cl-au-qna { border-top: 1px solid var(--border-color, #e5e7eb); padding-top: 16px; }
+.cl-au-qa { padding: 10px 0; border-bottom: 1px solid var(--border-color, #f1f1f4); }
+.cl-au-qa-q { font-size: 14px; color: var(--text-primary); line-height: 1.55; }
+.cl-au-qa-a { font-size: 14px; color: var(--text-secondary); line-height: 1.55; margin-top: 6px; }
+/* The tag is what carries the anonymity: "Somebody asked" / "The seller replied", and never a name.
+   See `QandA.tsx` for why a handle here would undo A2's bidder anonymity. */
+.cl-au-qa-tag {
+  display: inline-block;
+  margin-inline-end: 6px;
+  font-size: 11px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--text-secondary);
+}
+.cl-au-qa-when { margin-top: 4px; font-size: 12px; color: var(--text-secondary); }
+
+/* 🩸 A pending question is PRIVATE, and it has to LOOK private — a seller who cannot tell at a
+   glance which of these strangers can see will answer nothing at all. Dashed, indented, and labelled
+   in words above the block. */
+.cl-au-qna-pending {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-color, #e5e7eb);
+  border-radius: 12px;
+  background: var(--surface-2, #f4f4f5);
+}
+.cl-au-qa.is-pending { border-bottom: 0; padding-bottom: 4px; }
+.cl-au-qa-reply { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.cl-au-qa-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.cl-au-qa-actions .cl-au-cta { margin-top: 0; }
+
+.cl-au-qna-ask { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.cl-au-textarea {
+  width: 100%;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  background: var(--surface-1, #fff);
+  color: var(--text-primary);
+  padding: 10px;
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+.cl-au-textarea:disabled { opacity: .6; }
+.cl-au-qna-ask .cl-au-cta { align-self: flex-start; }

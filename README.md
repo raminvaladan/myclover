@@ -1363,7 +1363,7 @@ npm start
 ```bash
 cd webapp
 npx tsc --noEmit        # types
-npm run i18n:check      # locale key parity — 1,881 keys × 22 locales
+npm run i18n:check      # locale key parity — 2,593 keys × 22 locales
 npm run games:verify-check  # the C# engine and the public match verifier must agree, byte for byte
 npm run games:sound-check   # renders the table's cues offline and holds each to the level it declares
 npm run games:admin-probe   # runs the games admin data layer against a real database (prints the host)
@@ -1424,13 +1424,13 @@ Core groups:
 | Support | `support_tickets`, `support_messages`, `support_categories`, `support_attachments`, `support_internal_notes` |
 | Games | `games`, `game_matches`, `game_moves`, `game_ledger` |
 | Tournaments | `game_tournaments`, `game_tournament_entries`, `game_tournament_matches` |
-| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `fulfilment_reminders`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds`, `auctions`, `auction_bids`, `auction_ledger`, `auction_watchers`, `auction_second_chances` |
+| Marketplace | `products`, `product_images`, `escrows`, `fulfillments`, `fulfilment_reminders`, `disputes`, `dispute_evidence`, `marketplace_strikes`, `lottery_redraws`, `lottery_redraw_entries`, `escrow_refunds`, `auctions`, `auction_bids`, `auction_ledger`, `auction_watchers`, `auction_second_chances`, `marketplace_reviews`, `auction_questions`, `auction_saved_searches` |
 | Admin | `admin_access`, `admin_action_requests`, `admin_alerts`, `audit_logs` |
 | Platform | `chains`, `tokens`, `platform_settings`, `key_manager` |
 | Social | `conversations`, `messages`, `notifications`, `points`/`point_transactions`, `referrals` |
 | Auth | `mfa_recovery_codes` |
 
-The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's sixteen tables
+The `creator_*` family, `platform_settings`, `deposit_scan_cursors` and the marketplace's nineteen tables
 are **service‑served**: RLS denies all client access, and the API, admin panel and wallet service read
 them with the service role. On the marketplace tables the closed door is the *grant* rather than the
 policy — the browser holds no privilege on any of them, so a future phase that wants one has to name
@@ -1619,11 +1619,21 @@ bidder who does not know that will go looking for coin that is merely spoken for
 public; the people on it are not** — a bidder appears as "bidder 2" for the life of that auction and
 nowhere else, since naming losers beside what they were willing to pay would publish somebody's budget
 permanently. The seller is named, because you are buying from a person. The reserve is reported only as
-met or unmet, never as a number, and one bidder's standing maximum is never shown to another.
+met or unmet, never as a number — except to the seller, who typed it and is shown how far the board
+still has to travel. One bidder's standing maximum is never shown to another.
+
+A seller may also name an **instant price**, and taking it ends the auction there and then. That is
+deliberately not a bid: a bid reserves money and waits for a clock, while an instant purchase owes
+payment immediately, so it runs through the same collection path a won auction does rather than
+becoming a second way to close a sale. When it survives is a rule the seller is told before they set
+the number — with no reserve the option disappears the moment somebody bids, and with a reserve it
+lasts until the bidding reaches it. Buyers can also **ask the seller a question**; it stays private
+between the two of them until the seller answers, and answering publishes the question and the answer
+together, with the asker unnamed, for the same reason bidders are unnamed.
 
 A verified creator can now list one. The create‑auction wizard reuses the same item model the lottery
 wizard uses — photographs, condition, shipping coverage — and adds the terms: an opening price, a bid
-increment, a duration, and an optional reserve. Everything that could later drift is copied onto the
+increment, a duration, an optional reserve, and an optional instant price. Everything that could later drift is copied onto the
 listing at that moment: the commission and the anti‑snipe window are **snapshots**, because a seller
 and every bidder agreed to the rules the listing showed them, and an operator turning a knob must not
 retroactively change how a running auction ends. `/auctions` browses what is running, by category,
@@ -1644,13 +1654,21 @@ maximum — never more, and never more than the item actually made, so an item c
 runs out of buyers. That is an **offer**, not a fallback: only the top bidder ever had coin reserved,
 so the underbidder is being asked for money that is genuinely theirs to refuse, and being short of it
 does not cost them the offer. Each member can be asked once per auction, which is what stops the chain
-from circling. A sale that nobody takes returns the item to its seller, unsold and relistable.
+from circling — and the item is never offered back to the bidder who just failed to pay for it, which
+took a fix, because a bidder who raises their own ceiling leaves an earlier bid behind and the chain
+was reading it as somebody else's. A sale that nobody takes returns the item to its seller, unsold and
+relistable.
+
+Once a parcel arrives, the buyer can **rate the seller** — once per delivery, only on one that actually
+arrived, and only by the person it arrived for. The rating sits beside the record the platform computes
+for itself rather than in place of it, because a new seller and a seller who failed everything both have
+delivered nothing, and stars alone cannot tell those two apart.
 
 **What a member can do today**: file a product‑prize lottery from the create wizard, and have anyone
 who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
 it draw into escrow with the delivery clock running. Operators can see all of it: what each escrow wallet
 owes and to whom, every delivery and the clock on it, and any payment parked waiting on a person.
-**What is still owed**: eBay‑style extras (buy‑it‑now, seller ratings, questions), and sweeping the
+**What is still owed**: proving the auction under concurrent load and opening it, and sweeping the
 platform's own commission out of the escrow wallets — the split it would need is now computed, but
 moving coin out of a wallet holding customer money is its own job and has deliberately not been built
 on the strength of a number being available. **The auction surface ships switched off** — not because

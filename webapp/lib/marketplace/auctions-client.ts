@@ -32,7 +32,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import type { AuctionBoard } from './auctions'
+import type { AuctionBoard, AuctionPage } from './auctions'
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5080'
 
@@ -149,6 +149,139 @@ export async function respondToSecondChance(id: string, accept: boolean): Promis
   return (await res.json()) as SecondChanceOutcome
 }
 
+/* ───────────────────────────── A5 — Buy-It-Now ───────────────────────────── */
+
+/** What `auction_buy_now` decided. `outcome` is a TOKEN, never a sentence. */
+export interface BuyNowOutcome {
+  outcome: string
+  amount_sun: number
+  /** Populated on `insufficient` — what they actually have, so the box can say the number. */
+  available_sun: number
+}
+
+/**
+ * Buy the item outright at the seller's asking price. Marketplace A5.
+ *
+ * 🩸 **No amount is sent, and that is the point.** The price is the seller's, on the auction row. A
+ * client that could send an amount is a client that could send a different one, and a Buy-It-Now
+ * whose price is negotiable is a bid.
+ *
+ * 🎯 **It is a CAPTURE, not a bid.** The server takes a hold, marks a bid `won`, sets the auction
+ * `settling` and stops — A4's settlement sweeper collects on the next ten-second tick. So pressing
+ * this ENDS the auction and owes money immediately; the copy in `BidBox` says so before the press.
+ *
+ * Every refusal is a 200 with a token — `buy_now_closed` (somebody bid, so the option is gone),
+ * `board_moved:<bid>`, `insufficient`, `no_buy_now`, `own_auction`, `auction_ended`,
+ * `below_settlement_floor:<floor>`. Genuine errors (no session, no wallet) still throw.
+ */
+export async function buyNow(id: string): Promise<BuyNowOutcome> {
+  const res = await authed(`/api/v1/auctions/${id}/buy-now`, { method: 'POST' })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as BuyNowOutcome
+}
+
+/* ───────────────────────────── A5 — Q&A ───────────────────────────── */
+
+/**
+ * Ask the seller about a listing.
+ *
+ * 🩸 The question is PRIVATE until the seller answers it, and the asker is never named to anybody
+ * but an operator. Both are enforced server-side; this function just carries the text.
+ *
+ * A moderation rejection is a 400 with the platform's existing comment sentence — the same rules the
+ * lottery comment path enforces, read from the same settings row. `too_many_pending` comes back as a
+ * token instead, because three unanswered questions is a decision rather than a fault.
+ */
+export async function askQuestion(id: string, body: string): Promise<{ outcome: string; question_id: string | null }> {
+  const res = await authed(`/api/v1/auctions/${id}/questions`, {
+    method: 'POST',
+    body: JSON.stringify({ body }),
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as { outcome: string; question_id: string | null }
+}
+
+/** The seller answers — and THAT is what publishes the question and the answer as a pair. */
+export async function answerQuestion(questionId: string, body: string): Promise<{ outcome: string }> {
+  const res = await authed(`/api/v1/auctions/questions/${questionId}/answer`, {
+    method: 'POST',
+    body: JSON.stringify({ body }),
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as { outcome: string }
+}
+
+/** Decline to answer. It stays private for ever, and the asker is not told. */
+export async function dismissQuestion(questionId: string): Promise<{ outcome: string }> {
+  const res = await authed(`/api/v1/auctions/questions/${questionId}/dismiss`, { method: 'POST' })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as { outcome: string }
+}
+
+/* ───────────────────────────── A5 — saved searches ───────────────────────────── */
+
+/** One saved search, stored as PARTS. A URL would carry a locale prefix and break with the route. */
+export interface SavedSearch {
+  id: string
+  label: string
+  q: string | null
+  category: string | null
+  sort: string
+  created_at: string
+}
+
+/** This member's saved searches, newest first. Returns [] on any failure — a bookmark list is not load-bearing. */
+export async function listSavedSearches(): Promise<SavedSearch[]> {
+  try {
+    const res = await authed('/api/v1/auctions/saved-searches')
+    if (!res.ok) return []
+    return ((await res.json()) as { items: SavedSearch[] }).items ?? []
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Save a search.
+ *
+ * Idempotent by the QUERY rather than the label: saving the same list twice renames the existing row
+ * instead of growing a second identical one. It notifies nobody — see the migration for why "email me
+ * when something matches" is deliberately absent rather than forgotten.
+ */
+export async function saveSearch(input: {
+  label: string; q?: string | null; category?: string | null; sort?: string | null
+}): Promise<{ id: string }> {
+  const res = await authed('/api/v1/auctions/saved-searches', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) throw await errorFrom(res)
+  return (await res.json()) as { id: string }
+}
+
+/** Forget one. Scoped to its owner server-side, so an id from somewhere else deletes nothing. */
+export async function deleteSavedSearch(id: string): Promise<void> {
+  const res = await authed(`/api/v1/auctions/saved-searches/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw await errorFrom(res)
+}
+
+/**
+ * The viewer's watchlist, read WITH their session. Marketplace A5.
+ *
+ * A3 shipped the `watching=true` filter on the list endpoint and never gave it a consumer; this is
+ * it. Returns an empty page on any failure, exactly as `listPublicAuctions` does, because a dark
+ * surface and an unreachable API should both render the ordinary empty state.
+ */
+export async function listWatchlist(): Promise<AuctionPage> {
+  const empty: AuctionPage = { total: 0, page: 1, page_size: 24, items: [], now: '' }
+  try {
+    const res = await authed('/api/v1/auctions?watching=true&pageSize=48')
+    return res.ok ? ((await res.json()) as AuctionPage) : empty
+  } catch {
+    return empty
+  }
+}
+
 export interface Affordability {
   available_sun: number
   hold_sun: number
@@ -182,6 +315,13 @@ export interface CreateAuctionInput {
   bidIncrementSun: number
   durationHours: number
   startsAt?: string
+  /**
+   * A5. `null` = no instant purchase, which is the default and the norm. The API refuses one below
+   * the opening price OR below the reserve, and `auctions_buy_now_sane` refuses it again as a CHECK
+   * — a Buy-It-Now under the reserve would sell the item instantly at a price the seller had just
+   * said they would not accept.
+   */
+  buyNowPriceSun?: number | null
 }
 
 /**

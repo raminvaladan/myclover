@@ -85,6 +85,20 @@ export interface Fulfilment {
   createdAt: string
   /** Marketplace M4. Present once either side has disputed it; the verdict lands here too. */
   dispute: Dispute | null
+  /**
+   * Marketplace A5. The buyer's rating of this delivery, once left. One per fulfilment, for ever —
+   * `marketplace_reviews.fulfilment_id` is UNIQUE, which is what makes "one per transaction" a
+   * schema fact rather than an API promise.
+   */
+  review: FulfilmentReview | null
+}
+
+/** One rating. The buyer rates the seller; there is no direction the other way — see the migration. */
+export interface FulfilmentReview {
+  id: string
+  stars: number
+  body: string | null
+  createdAt: string
 }
 
 /* ───────────────────────────── the projection rule ───────────────────────────── */
@@ -124,6 +138,26 @@ export function availableActions(
     if (status === 'address_provided') out.push('mark_shipped')
   }
   return out
+}
+
+/**
+ * May this viewer rate this delivery right now? Marketplace A5.
+ *
+ * 🩸 **Only the BUYER, only on a delivery that ended well, and only once.** A rating from somebody
+ * who never received anything is not a rating; `failed` is already in the objective record as a
+ * failure, and `disputed` is M4's to rule on — a star rating must not pre-empt an arbiter.
+ * `cash_settled` counts, because the winner did receive what they chose to receive.
+ *
+ * The API re-derives every clause of this (`marketplace_review_leave` under a row lock, plus the
+ * UNIQUE constraint). This only decides what to draw.
+ */
+export function canReview(
+  role: FulfilmentRole,
+  status: FulfilmentStatus,
+  alreadyReviewed: boolean,
+): boolean {
+  if (role !== 'winner' || alreadyReviewed) return false
+  return status === 'confirmed' || status === 'cash_settled'
 }
 
 /** Whose move it is — the one thing a fulfilment card has to say at a glance. */
@@ -230,6 +264,23 @@ export interface FulfilmentRow {
    * Normalized in `mapDispute` rather than pinned, because the shape is the serializer's business.
    */
   disputes?: DisputeRowEmbed | DisputeRowEmbed[] | null
+  /**
+   * 🩸 **Either shape, for `disputes`' exact reason.** `marketplace_reviews.fulfilment_id` is UNIQUE,
+   * so PostgREST detects a one-to-one relation and returns a single OBJECT rather than the array a
+   * reverse embed normally gives. Typing it as an array and reading `[0]` yields `undefined` on an
+   * object: the query succeeds, nothing errors, and the rating simply never shows. That is not a
+   * hypothetical — it is what happened to the dispute embed, and it was caught by a deploy probe
+   * rather than by tsc or the build.
+   */
+  marketplace_reviews?: ReviewRowEmbed | ReviewRowEmbed[] | null
+}
+
+/** One review as the embed returns it. */
+export interface ReviewRowEmbed {
+  id: string
+  stars: number
+  body: string | null
+  created_at: string
 }
 
 /** One dispute as the embed returns it. */
@@ -293,7 +344,22 @@ export function mapFulfilment(
     failureReason: row.failure_reason,
     createdAt: row.created_at,
     dispute: mapDispute(row, viewerId),
+    review: mapReview(row),
   }
+}
+
+/**
+ * The embedded rating, normalised out of PostgREST's one-to-one object.
+ *
+ * Shown to BOTH sides: the buyer sees what they left, the seller sees what they were given. A rating
+ * a seller cannot see is a rating they cannot answer for, and every other party to this delivery is
+ * already named to the other.
+ */
+function mapReview(row: FulfilmentRow): FulfilmentReview | null {
+  const raw = row.marketplace_reviews
+  const r = Array.isArray(raw) ? raw[0] : raw
+  if (!r) return null
+  return { id: r.id, stars: Number(r.stars), body: r.body, createdAt: r.created_at }
 }
 
 /**
@@ -336,4 +402,7 @@ export const FULFILMENT_COLUMNS =
   'failure_reason, created_at, ' +
   'products(title, estimated_value_sun, cash_alternative, product_images(url, sort_order)), ' +
   'disputes(id, status, opened_by, opened_role, reason, verdict, parcel_returned, arbiter_note, ' +
-  'ruled_at, created_at, dispute_evidence(id, uploaded_by, file_name, mime_type, size_bytes, created_at))'
+  'ruled_at, created_at, dispute_evidence(id, uploaded_by, file_name, mime_type, size_bytes, created_at)), ' +
+  // A5. `rater_id` is deliberately NOT selected: the only person who can leave one is the winner,
+  // and both parties already know who that is — asking for it would be a column nothing reads.
+  'marketplace_reviews(id, stars, body, created_at)'

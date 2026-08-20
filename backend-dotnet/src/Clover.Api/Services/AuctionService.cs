@@ -206,6 +206,14 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
         public string Network { get; init; } = "";
         public string Status { get; init; } = "";
         public string? Address { get; init; }
+
+        /// <summary>
+        /// Marketplace A5. The auction's SNAPSHOTTED commission, read here so
+        /// <see cref="BuyNowAsync"/> can compute this auction's own settlement floor before it takes
+        /// the row lock. 🩸 The snapshot, never <c>fee_settings</c>: an older listing may carry a
+        /// percentage today's console has never shown, and the floor is a function of it.
+        /// </summary>
+        public int Commission { get; init; }
     }
 
     /// <summary>
@@ -221,9 +229,10 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
         NpgsqlConnection conn, Guid auctionId, Guid bidderId, CancellationToken ct)
         => await conn.QuerySingleOrDefaultAsync<BidContext>(new CommandDefinition(
             """
-            select a.network::text   as Network,
-                   a.status          as Status,
-                   w.deposit_address as Address
+            select a.network::text     as Network,
+                   a.status            as Status,
+                   a.commission_percent as Commission,
+                   w.deposit_address   as Address
               from public.auctions a
               left join public.wallets w on w.user_id = @uid::uuid
                                         and w.network = a.network::text
@@ -410,6 +419,285 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
         return row;
     }
 
+    /* ═══════════════════════════ A5 — Buy-It-Now ═══════════════════════════ */
+
+    /// <summary>What <c>auction_buy_now</c> answered. `Outcome` is a token, never a sentence.</summary>
+    public sealed record BuyNowResult(string Outcome, long AmountSun, long AvailableSun, Guid? OutbidUser)
+    {
+        public bool Ok => Outcome == "ok";
+    }
+
+    /// <summary>
+    /// Buy the item outright, ending the auction now. Marketplace A5.
+    ///
+    /// <para><b>🩸 A Buy-It-Now is a CAPTURE, not a bid, and this method deliberately contains no money
+    /// code.</b> The tempting shape is "a bid that happens to equal the asking price", routed through
+    /// <see cref="PlaceBidAsync"/>. It is the wrong one: a bid reserves money and waits for a clock,
+    /// while a Buy-It-Now ends the auction and owes payment immediately — so routing it through the
+    /// bidding path would create a SECOND way to close an auction, and closing is where every
+    /// invariant in A1 and A4 lives.</para>
+    ///
+    /// <para>Instead <c>auction_buy_now()</c> is <c>auction_second_chance_respond</c>'s accept arm
+    /// generalised: it takes a hold, marks a bid <c>won</c>, sets <c>settling</c> and STOPS. A4's
+    /// <see cref="AuctionSettlementService"/> collects on the next ten-second tick, because its one
+    /// condition is "a capture is owed while the claimant's own bid still says <c>won</c>". Every A4
+    /// guarantee — the claim column, the three-outcome discipline, the escrow born <c>held</c>,
+    /// <c>fulfilment_open()</c>, the second-chance cascade — is inherited unchanged.</para>
+    ///
+    /// <para>The ordering is <see cref="BidAsync"/>'s, for <see cref="BidAsync"/>'s reason: switch,
+    /// session, wallet, chain balance — every expensive thing — BEFORE the row lock. The balance read
+    /// is STRICT: a wallet service that cannot answer must not read as zero, because "you cannot
+    /// afford this" is a lie about somebody's own money.</para>
+    ///
+    /// <para>🧮 <b>The settlement floor is computed HERE and passed in.</b> It is a C# calculation over
+    /// the auction's own snapshotted commission (<c>commission_percent</c>, loaded by
+    /// <see cref="LoadBidContextAsync"/>), and SQL cannot call it. An item bought instantly for two
+    /// TRX produces an escrow whose 10% commission leg can never clear its network fee reserve — an
+    /// escrow that can never be closed, with a buyer's coin inside it.</para>
+    /// </summary>
+    public async Task<BuyNowResult> BuyNowAsync(Guid auctionId, string? userId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        // Switch, THEN session — the ordering that makes a dark route 404 for everybody.
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var buyer = RequireUser(userId);
+
+        var ctx = await LoadBidContextAsync(conn, auctionId, buyer, ct);
+        if (ctx.Address is null)
+            throw new BadRequestException("You need a wallet on this network before you can buy this.");
+
+        var chainSun = await ReadChainSunAsync(ctx.Address, ctx.Network, ct);
+        var feeBuffer = ChainGas.For(ctx.Network).NativeFeeReserveSmallest;
+        var floorSun = AuctionSettlementService.MinimumHammerSun(ctx.Network, ctx.Commission);
+
+        // 🩸 Aliased column by column. An unaliased snake_case column arrives as a silent 0 or null
+        // through Dapper, and this is a money path — `outbid_user` reading null would mean the person
+        // whose coin was just freed is never told.
+        var r = await conn.QuerySingleAsync<BuyNowResult>(new CommandDefinition(
+            """
+            select res_outcome as Outcome, res_amount_sun as AmountSun,
+                   res_available_sun as AvailableSun, res_outbid_user as OutbidUser
+              from public.auction_buy_now(@aid::uuid, @uid::uuid, @chain, @fee, @floor, 180)
+            """,
+            new { aid = auctionId, uid = buyer, chain = chainSun, fee = feeBuffer, floor = floorSun },
+            cancellationToken: ct));
+
+        // Sent after the transaction that released their hold has committed — the Dapper call above is
+        // its own transaction. Telling somebody their coin is free while the release could still roll
+        // back is how a member checks a balance that has not moved yet.
+        if (r.Ok && r.OutbidUser is { } outbid)
+        {
+            await NotifyAsync(conn, outbid, "auction_outbid",
+                "The item was bought outright",
+                "Someone took the seller's Buy-It-Now price, so the auction has ended. The coin you had "
+                + "reserved is free again.",
+                new { auction_id = auctionId }, ct);
+        }
+
+        log.LogInformation("Auction {Auction}: buy-it-now by {User} — {Outcome}", auctionId, buyer, r.Outcome);
+        return r;
+    }
+
+    /* ═══════════════════════════ A5 — public Q&A ═══════════════════════════ */
+
+    /// <summary>What a Q&amp;A write answered. A token, never a sentence.</summary>
+    public sealed record QuestionResult(string Outcome, Guid? QuestionId);
+
+    /// <summary>
+    /// Ask the seller about a listing. Marketplace A5.
+    ///
+    /// <para><b>🩸 Moderated by the EXISTING rails, not by a second copy of them.</b>
+    /// <see cref="CommentModeration"/> reads <c>platform_settings.comment_moderation</c> — the same row
+    /// an operator edits in the admin panel, the same rules the lottery comment path enforces — and it
+    /// is a literal port of <c>lib/admin/comment-moderation.ts</c>. A second answer to "what may a
+    /// stranger post" would be a second thing to keep in step, and the first one to go stale.</para>
+    ///
+    /// <para><b>🩸 The question is PRIVATE until the seller answers it.</b> That is the product
+    /// decision, and it does three jobs: the seller controls what appears on their listing, an
+    /// unanswered question cannot publish anything on somebody else's page, and spam nobody answers is
+    /// seen by nobody. The asker is never named to anybody but an operator — see
+    /// <see cref="AuctionBoardService"/> for why naming them would undo A2's bidder anonymity.</para>
+    /// </summary>
+    public async Task<QuestionResult> AskQuestionAsync(
+        Guid auctionId, string? userId, string body, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var asker = RequireUser(userId);
+
+        var text = (body ?? "").Trim();
+        if (text.Length == 0) throw new BadRequestException("Write your question first.");
+        if (text.Length > 500) throw new BadRequestException("A question can be at most 500 characters.");
+
+        var rules = await ModerationRulesAsync(conn, ct);
+        if (CommentModeration.FindFirstViolation(text, rules) is { } v)
+            throw new BadRequestException(CommentModeration.UserFriendlyMessage(v.Kind));
+
+        return await conn.QuerySingleAsync<QuestionResult>(new CommandDefinition(
+            """
+            select res_outcome as Outcome, res_question_id as QuestionId
+              from public.auction_question_ask(@aid::uuid, @uid::uuid, @body)
+            """,
+            new { aid = auctionId, uid = asker, body = text }, cancellationToken: ct));
+    }
+
+    /// <summary>
+    /// The seller answers — and THAT is what publishes the question and the answer, as a pair.
+    /// Marketplace A5. Moderated by the same rails as the question: a seller's answer is public text
+    /// on an indexed page exactly as the question is.
+    /// </summary>
+    public async Task<string> AnswerQuestionAsync(
+        Guid questionId, string? userId, string body, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var seller = RequireUser(userId);
+
+        var text = (body ?? "").Trim();
+        if (text.Length == 0) throw new BadRequestException("Write your answer first.");
+        if (text.Length > 1000) throw new BadRequestException("An answer can be at most 1000 characters.");
+
+        var rules = await ModerationRulesAsync(conn, ct);
+        if (CommentModeration.FindFirstViolation(text, rules) is { } v)
+            throw new BadRequestException(CommentModeration.UserFriendlyMessage(v.Kind));
+
+        return await conn.ExecuteScalarAsync<string>(new CommandDefinition(
+            "select public.auction_question_answer(@qid::uuid, @uid::uuid, @body)",
+            new { qid = questionId, uid = seller, body = text }, cancellationToken: ct)) ?? "unknown";
+    }
+
+    /// <summary>The seller declines to answer. The question stays private for ever. Marketplace A5.</summary>
+    public async Task<string> DismissQuestionAsync(Guid questionId, string? userId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var seller = RequireUser(userId);
+
+        return await conn.ExecuteScalarAsync<string>(new CommandDefinition(
+            "select public.auction_question_dismiss(@qid::uuid, @uid::uuid)",
+            new { qid = questionId, uid = seller }, cancellationToken: ct)) ?? "unknown";
+    }
+
+    /// <summary>
+    /// The operator's configured comment rules, read fresh.
+    ///
+    /// <para>Deliberately NOT cached the way <c>CommentService</c> caches them for sixty seconds. A
+    /// question is written once in a while, not once a second, so the read costs nothing worth saving —
+    /// and an operator who has just added a blocked word should see it take effect on the next
+    /// question rather than on the next minute.</para>
+    /// </summary>
+    private static async Task<CommentModeration.ModerationRules> ModerationRulesAsync(
+        NpgsqlConnection conn, CancellationToken ct)
+        => CommentModeration.NormalizeRules(await conn.ExecuteScalarAsync<string?>(new CommandDefinition(
+               "select value from public.platform_settings where key = 'comment_moderation'",
+               cancellationToken: ct)));
+
+    /* ═══════════════════════════ A5 — saved searches ═══════════════════════════ */
+
+    /// <summary>What a member saved. The query as PARTS, never as a URL — see the migration.</summary>
+    public sealed record SavedSearch(Guid Id, string Label, string? Q, string? CategorySlug, string Sort,
+                                     DateTimeOffset CreatedAt);
+
+    /// <summary>At most this many per member. A bookmark list, not a storage product.</summary>
+    private const int MaxSavedSearches = 20;
+
+    /// <summary>This member's saved searches, newest first. Marketplace A5.</summary>
+    public async Task<IReadOnlyList<SavedSearch>> ListSavedSearchesAsync(string? userId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var uid = RequireUser(userId);
+
+        return (await conn.QueryAsync<SavedSearch>(new CommandDefinition(
+            """
+            select s.id as Id, s.label as Label, s.q as Q, s.category_slug as CategorySlug,
+                   s.sort as Sort, s.created_at as CreatedAt
+              from public.auction_saved_searches s
+             where s.user_id = @uid::uuid
+             order by s.created_at desc
+            """, new { uid }, cancellationToken: ct))).AsList();
+    }
+
+    /// <summary>
+    /// Save a search. Marketplace A5.
+    ///
+    /// <para>Idempotent by the QUERY, not by the label: <c>auction_saved_searches_one_per_query</c> is
+    /// UNIQUE over the normalised parts, so pressing "save" twice on the same list updates the label
+    /// rather than growing a second identical row. The empty string is normalised to NULL before it
+    /// reaches the index, so a saved "" and a saved NULL cannot become two rows that render the
+    /// same.</para>
+    ///
+    /// <para>🩸 <paramref name="sort"/> is resolved against a closed set here as well as in the CHECK.
+    /// It arrives from a client, and an unrecognised value becomes the default rather than a 400 — the
+    /// same posture the list endpoint takes, for the same reason.</para>
+    /// </summary>
+    public async Task<Guid> SaveSearchAsync(
+        string? userId, string label, string? q, string? categorySlug, string? sort, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var uid = RequireUser(userId);
+
+        var name = (label ?? "").Trim();
+        if (name.Length == 0) throw new BadRequestException("Give the search a name.");
+        if (name.Length > 80) name = name[..80];
+
+        var query = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
+        if (query is { Length: > 120 }) query = query[..120];
+        var cat = string.IsNullOrWhiteSpace(categorySlug) ? null : categorySlug.Trim();
+
+        var order = sort?.Trim().ToLowerInvariant() switch
+        {
+            "new" or "newest" => "new",
+            "price" or "price_low" => "price",
+            "price_high" => "price_high",
+            _ => "ending",
+        };
+
+        var count = await conn.ExecuteScalarAsync<int>(new CommandDefinition(
+            "select count(*)::int from public.auction_saved_searches where user_id = @uid::uuid",
+            new { uid }, cancellationToken: ct));
+        // Checked BEFORE the upsert, and the upsert's ON CONFLICT means re-saving an existing search
+        // at the cap still works — a member at twenty searches can still rename one.
+        if (count >= MaxSavedSearches && !await SearchExistsAsync(conn, uid, query, cat, order, ct))
+            throw new ConflictException($"You can keep at most {MaxSavedSearches} saved searches. Delete one first.");
+
+        return await conn.ExecuteScalarAsync<Guid>(new CommandDefinition(
+            """
+            insert into public.auction_saved_searches (user_id, label, q, category_slug, sort)
+            values (@uid::uuid, @label, @q, @cat, @sort)
+            on conflict (user_id, coalesce(q, ''), coalesce(category_slug, ''), sort)
+              do update set label = excluded.label
+            returning id
+            """,
+            new { uid, label = name, q = query, cat, sort = order }, cancellationToken: ct));
+    }
+
+    private static async Task<bool> SearchExistsAsync(
+        NpgsqlConnection conn, Guid uid, string? q, string? cat, string sort, CancellationToken ct)
+        => await conn.ExecuteScalarAsync<bool>(new CommandDefinition(
+            """
+            select exists (
+              select 1 from public.auction_saved_searches s
+               where s.user_id = @uid::uuid
+                 and coalesce(s.q, '') = coalesce(@q, '')
+                 and coalesce(s.category_slug, '') = coalesce(@cat, '')
+                 and s.sort = @sort)
+            """, new { uid, q, cat, sort }, cancellationToken: ct));
+
+    /// <summary>Forget a saved search. Scoped to its owner, so an id from somewhere else deletes nothing.</summary>
+    public async Task DeleteSavedSearchAsync(Guid id, string? userId, CancellationToken ct = default)
+    {
+        await using var conn = await db.OpenAsync(ct);
+        await AssertSurfaceOpenAsync(conn, userId, ct);
+        var uid = RequireUser(userId);
+
+        var n = await conn.ExecuteAsync(new CommandDefinition(
+            "delete from public.auction_saved_searches where id = @id::uuid and user_id = @uid::uuid",
+            new { id, uid }, cancellationToken: ct));
+        if (n == 0) throw new NotFoundException();
+    }
+
     /// <summary>
     /// The caller's own id, or 401 — asked only AFTER the surface has been found open, so that a dark
     /// route cannot be told apart from one that does not exist. A malformed claim is refused as 400
@@ -431,7 +719,9 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
         long? ReservePriceSun,
         long BidIncrementSun,
         int DurationHours,
-        DateTimeOffset? StartsAt);
+        DateTimeOffset? StartsAt,
+        /// <summary>Marketplace A5. NULL = no instant purchase, which is the default and the norm.</summary>
+        long? BuyNowPriceSun = null);
 
     /// <summary>The terms an auction is SNAPSHOTTED with. Read once, at creation, and never again.</summary>
     private sealed class AuctionTerms
@@ -521,12 +811,12 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
             """
             insert into public.auctions
               (product_id, seller_id, network, status,
-               start_price_sun, reserve_price_sun, bid_increment_sun,
+               start_price_sun, reserve_price_sun, bid_increment_sun, buy_now_price_sun,
                starts_at, ends_at, anti_snipe_seconds, commission_percent)
             values
               (@pid::uuid, @sid::uuid, @net,
                case when @starts > now() then 'scheduled' else 'live' end,
-               @start, @reserve, @inc,
+               @start, @reserve, @inc, @buyNow,
                @starts, @ends, @snipe, @commission)
             returning id
             """,
@@ -534,6 +824,7 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
             {
                 pid = input.ProductId, sid = seller, net = terms.Network,
                 start = input.StartPriceSun, reserve = input.ReservePriceSun, inc = input.BidIncrementSun,
+                buyNow = input.BuyNowPriceSun,
                 starts = startsAt, ends = endsAt,
                 snipe = terms.AntiSnipeSeconds, commission = terms.CommissionPercent,
             }, tx, cancellationToken: ct));
@@ -578,6 +869,25 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
                 + "so the payout to you and the platform's commission can both cover their network fee.");
         if (i.ReservePriceSun is { } r && r < i.StartPriceSun)
             throw new BadRequestException("A reserve cannot be below the opening price.");
+
+        // 🩸 Marketplace A5 — the Buy-It-Now price. `auctions_buy_now_sane` re-asserts both floors as
+        // a CHECK and THAT is the guarantee; these exist so a seller gets a sentence they can act on
+        // instead of a constraint name.
+        if (i.BuyNowPriceSun is { } bn)
+        {
+            if (bn < i.StartPriceSun)
+                throw new BadRequestException("A Buy-It-Now price cannot be below the opening price.");
+            // A Buy-It-Now under the reserve would make the reserve meaningless: the item would sell
+            // instantly at a price the seller had just said they would not accept.
+            if (i.ReservePriceSun is { } res && bn < res)
+                throw new BadRequestException("A Buy-It-Now price cannot be below the reserve.");
+            // The floor binds the instant price exactly as it binds the opening one — an item bought
+            // outright for dust produces an escrow that can never be paid out.
+            if (bn < floorSun)
+                throw new BadRequestException(
+                    $"The Buy-It-Now price is too low to settle: it has to be at least {floorSun / 1_000_000m:0.######} "
+                    + "so the payout to you and the platform's commission can both cover their network fee.");
+        }
         if (i.DurationHours < 1)
             throw new BadRequestException("An auction has to run for at least an hour.");
         if (i.DurationHours > t.MaxDays * 24)

@@ -978,7 +978,16 @@
       "closed": "已结束"
     },
     "noActiveLotteries": "没有进行中的抽奖",
-    "noClosedLotteries": "没有往期抽奖"
+    "noClosedLotteries": "没有往期抽奖",
+    "seller": {
+      "heading": "作为卖家",
+      "reviews": "{count, plural, other {# 条评价}}",
+      "delivered": "已交付 {delivered} / {settled}",
+      "inFlight": "正在寄送中：{count}",
+      "strikes": "该卖家的违规记录：{count}",
+      "listings": "正在竞拍",
+      "buyNow": "一口价 {price} TRX"
+    }
   },
   "messages": {
     "title": "消息",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "申诉成立——改为向中奖者支付该物品的价值。",
         "redraw": "包裹已退回卖家，因此本次抽奖将重新进行。"
       }
+    },
+    "review": {
+      "title": "评价这位卖家",
+      "hint": "物品已送达，你可以说说体验如何。买家会在他的刊登页上看到。",
+      "stars": "你的评价",
+      "words": "还有什么要补充的吗？",
+      "placeholder": "物品怎么样，寄送如何？",
+      "permanent": "每笔交付只能评价一次，评价会保留在卖家的个人页面上。",
+      "submit": "提交评价",
+      "sending": "发送中…",
+      "yours": "你的评价",
+      "outOfFive": "5 分中的 {stars} 分",
+      "errors": {
+        "already_reviewed": "你已经评价过这次交付。",
+        "not_the_buyer": "只有收到物品的人才能评价。",
+        "not_deliverable": "这次交付暂时无法评价。",
+        "moderation": "此处不允许这种措辞，请重新表述。",
+        "invalid": "请选择一到五星的评分。"
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "正在寄送途中：{count}",
       "strikes": "该卖家的违规记录：{count}",
       "firstItem": "这是他的第一件物品——暂无配送记录可供参考。",
-      "escrowPromise": "成交金额将由第三方托管，直至买家确认收到物品。"
+      "escrowPromise": "成交金额将由第三方托管，直至买家确认收到物品。",
+      "reviewCount": "{count, plural, other {# 条评价}}",
+      "noReviews": "还没有买家给出评价。"
     },
     "history": {
       "title": "出价记录",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "每次加价 {step} TRX。",
       "summaryReserve": "低于您设定的保留价不会成交。",
       "summaryNoReserve": "不设保留价——出价最高者得。",
-      "summaryFee": "平台从成交额中抽取佣金；买家确认收到物品后，余款即归您所有。"
+      "summaryFee": "平台从成交额中抽取佣金；买家确认收到物品后，余款即归您所有。",
+      "buyNow": "一口价",
+      "buyNowHint": "让别人支付此金额以提前结束竞拍。留空则不设一口价。",
+      "buyNowTooLow": "一口价不能低于起拍价。",
+      "buyNowBelowReserve": "一口价不能低于你的保留价——物品会以你刚刚拒绝的价格售出。",
+      "buyNowRuleNoReserve": "没有保留价时，只要有人出价，一口价就会消失。",
+      "buyNowRuleReserve": "设有保留价时，一口价会保留到出价达到你的保留价为止。",
+      "reserveConsequence": "如果出价始终未达到你的保留价，物品不会售出，所有出价者的资金都会释放。",
+      "summaryBuyNow": "有人可以支付 {price} TRX 提前结束。"
     },
     "secondChance": {
       "title": "如果你仍然想要，这件商品就是你的",
@@ -2976,6 +3014,67 @@
         "gone": "该拍卖已不可用。",
         "generic": "操作未能完成，请重试。"
       }
+    },
+    "buyNow": {
+      "price": "或以 {price} TRX 立即购买",
+      "priceClosed": "以 {price} TRX 立即购买 — 已不可用",
+      "card": "一口价 {price} TRX",
+      "lead": "以 {price} TRX 立即购买",
+      "explainer": "这会立刻结束竞拍，你按卖家的价格付款。金额会即时从你的钱包中锁定，并托管至你确认收到物品为止。",
+      "button": "立即购买 — {price} TRX",
+      "confirmQuestion": "结束竞拍并以 {price} TRX 买下？",
+      "confirm": "是的，买下",
+      "cancel": "先不用",
+      "outcome": {
+        "ok": "它是你的了。竞拍已结束，我们正在收取你的付款——结算完成后会向你索取收货地址。",
+        "closed": "本页加载后已有人出价，因此一口价不再可用。你仍然可以出价。",
+        "insufficient": "你钱包中的可用余额不足以一次性买下它。",
+        "gone": "此物品已没有一口价。",
+        "tooSmall": "此刊登的一口价过低，无法安全结算。未扣任何款项——请告知卖家。"
+      }
+    },
+    "reserveExplainer": "卖家设定了可接受的最低价。在出价达到之前，物品不必售出。",
+    "yourReserve": "你的保留价：{reserve} TRX",
+    "reserveGap": "还差 {gap} TRX",
+    "qna": {
+      "title": "关于此物品的提问",
+      "none": "还没有已回答的提问。",
+      "ask": "发送提问",
+      "askLabel": "向卖家提问",
+      "askPlaceholder": "出价前还有什么需要了解的吗？",
+      "askNote": "只有卖家能看到。若他回答，你的提问和他的回答都会显示在这里——但你的名字永远不会。",
+      "asked": "已发送。卖家可以看到，若他回答我们会通知你。",
+      "answered": "已回答。提问和你的回答现在显示在刊登页上。",
+      "dismissed": "已忽略。其他人从未看到过。",
+      "tooMany": "此刊登上你已有三条未回答的提问。请等待回复后再提问。",
+      "ownAuction": "这是你自己的刊登。",
+      "closed": "此竞拍不再接受提问。",
+      "alreadyResolved": "该提问已处理过。",
+      "notSeller": "只有卖家可以回答此刊登上的提问。",
+      "generic": "发送失败，请重试。",
+      "pendingSeller": "等待你回复。在你回答之前其他人看不到这些。",
+      "pendingAsker": "等待卖家回复。目前其他人看不到。",
+      "youAsked": "你提问",
+      "someoneAsked": "有人提问",
+      "sellerSaid": "卖家",
+      "answer": "回答并公开",
+      "answerPlaceholder": "你的回答…",
+      "answerNote": "回答后，提问与你的回答会公开显示在刊登页上。提问者的名字永远不会显示。",
+      "dismiss": "忽略",
+      "signInToAsk": "登录后即可向卖家提问。"
+    },
+    "mine": {
+      "title": "我的竞拍",
+      "subtitle": "你保存的搜索和正在关注的物品。",
+      "searches": "已保存的搜索",
+      "noSearches": "还没有保存任何内容。",
+      "browse": "浏览竞拍",
+      "watching": "关注中",
+      "noWatching": "你还没有关注任何物品。",
+      "everything": "全部",
+      "saveThis": "保存此搜索",
+      "save": "保存",
+      "nameIt": "给它命名"
     }
   }
 }

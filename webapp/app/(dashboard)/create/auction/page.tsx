@@ -64,6 +64,7 @@ export default function CreateAuctionPage() {
   // mid-keystroke eats the decimal point the moment somebody types "1." — so validity is REPORTED.
   const [startPrice, setStartPrice] = useState('')
   const [reserve, setReserve] = useState('')
+  const [buyNow, setBuyNow] = useState('')
   const [increment, setIncrement] = useState('1')
   const [durationHours, setDurationHours] = useState(72)
 
@@ -98,9 +99,23 @@ export default function CreateAuctionPage() {
   const reserveSun = useMemo(() => (reserve.trim() === '' ? null : parseCoinToSun(reserve)), [reserve])
   const reserveBad = reserve.trim() !== '' && (reserveSun === null || (startSun !== null && reserveSun < startSun))
 
+  // A5. Empty is "no instant purchase", which is the default and the norm.
+  //
+  // 🩸 Two floors, both of them refused by `auctions_buy_now_sane` as a CHECK and by the API before
+  // that. A Buy-It-Now under the OPENING price is an opening price nobody would ever bid; a
+  // Buy-It-Now under the RESERVE would sell the item instantly at a price the seller had, one field
+  // earlier, said they would not accept. The second is the one worth catching in the form, because
+  // it is the one a seller sets by accident while thinking about two different numbers.
+  const buyNowSun = useMemo(() => (buyNow.trim() === '' ? null : parseCoinToSun(buyNow)), [buyNow])
+  const buyNowBad = buyNow.trim() !== '' && (
+    buyNowSun === null
+    || (startSun !== null && buyNowSun < startSun)
+    || (reserveSun !== null && buyNowSun < reserveSun)
+  )
+
   const itemReady = toProductDraft(form) !== null
     && (form.shipsWorldwide || form.shipsTo.length > 0)
-  const termsReady = startSun !== null && incSun !== null && !reserveBad && images.length > 0
+  const termsReady = startSun !== null && incSun !== null && !reserveBad && !buyNowBad && images.length > 0
 
   /** Save (or update) the item, so the gallery has something to attach photos to. */
   const saveItem = useCallback(async () => {
@@ -140,6 +155,7 @@ export default function CreateAuctionPage() {
         startPriceSun: startSun,
         reservePriceSun: reserveSun,
         bidIncrementSun: incSun,
+        buyNowPriceSun: buyNowSun,
         durationHours,
       })
       router.push(`${lp}/auction/${id}`)
@@ -147,7 +163,7 @@ export default function CreateAuctionPage() {
       setError(e instanceof Error ? e.message : tm('errors.requestFailed'))
       setBusy(false)
     }
-  }, [termsReady, startSun, incSun, reserveSun, productId, durationHours, router, lp, tm])
+  }, [termsReady, startSun, incSun, reserveSun, buyNowSun, productId, durationHours, router, lp, tm])
 
   if (checking) return <PageLoader />
 
@@ -227,6 +243,32 @@ export default function CreateAuctionPage() {
             optional
           />
           {reserveBad && <p className="cl-ca-error">{t('create.reserveTooLow')}</p>}
+          {/* A5 — reserve UX on the seller's side: what an unmet reserve actually DOES, stated where
+              the number is typed rather than discovered when the auction ends unsold. */}
+          <p className="cl-ca-hint">{t('create.reserveConsequence')}</p>
+
+          <Field
+            label={t('create.buyNow')}
+            hint={t('create.buyNowHint')}
+            value={buyNow}
+            onChange={setBuyNow}
+            bad={buyNowBad}
+            disabled={busy}
+            optional
+          />
+          {buyNowBad && (
+            <p className="cl-ca-error">
+              {reserveSun !== null && buyNowSun !== null && buyNowSun < reserveSun
+                ? t('create.buyNowBelowReserve')
+                : t('create.buyNowTooLow')}
+            </p>
+          )}
+          {/* 🎯 The rule a seller has to know BEFORE they set the number, because it decides whether
+              the option is still there when somebody wants it: with no reserve the first bid ends
+              it; with a reserve it lasts until the reserve is met. */}
+          <p className="cl-ca-hint">
+            {reserveSun === null ? t('create.buyNowRuleNoReserve') : t('create.buyNowRuleReserve')}
+          </p>
 
           <div>
             <label className="cl-ca-label">{t('create.duration')}</label>
@@ -249,6 +291,9 @@ export default function CreateAuctionPage() {
             <p>{t('create.summaryOpening', { price: coinLabel(startSun ?? 0, locale) })}</p>
             <p>{t('create.summaryIncrement', { step: coinLabel(incSun ?? 0, locale) })}</p>
             <p>{reserveSun === null ? t('create.summaryNoReserve') : t('create.summaryReserve')}</p>
+            {buyNowSun !== null && (
+              <p>{t('create.summaryBuyNow', { price: coinLabel(buyNowSun, locale) })}</p>
+            )}
             <p className="cl-ca-hint">{t('create.summaryFee')}</p>
           </div>
 

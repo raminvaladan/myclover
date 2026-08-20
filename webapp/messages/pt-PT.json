@@ -978,7 +978,16 @@
       "closed": "Terminadas"
     },
     "noActiveLotteries": "Sem lotarias ativas",
-    "noClosedLotteries": "Sem lotarias anteriores"
+    "noClosedLotteries": "Sem lotarias anteriores",
+    "seller": {
+      "heading": "COMO VENDEDOR",
+      "reviews": "{count, plural, one {# avaliação} other {# avaliações}}",
+      "delivered": "Entregues {delivered} de {settled}",
+      "inFlight": "A caminho neste momento: {count}",
+      "strikes": "Sanções contra este vendedor: {count}",
+      "listings": "EM LEILÃO",
+      "buyNow": "compra já {price} TRX"
+    }
   },
   "messages": {
     "title": "Mensagens",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "Deferido — o vencedor recebe o valor do artigo.",
         "redraw": "A encomenda voltou ao vendedor, pelo que este sorteio será repetido."
       }
+    },
+    "review": {
+      "title": "Avaliar este vendedor",
+      "hint": "O item chegou, por isso pode dizer como correu. Os compradores verão nos anúncios dele.",
+      "stars": "A sua avaliação",
+      "words": "Quer acrescentar alguma coisa?",
+      "placeholder": "Como estava o item e como foi enviado?",
+      "permanent": "Pode avaliar cada entrega uma vez, e a avaliação fica no perfil do vendedor.",
+      "submit": "Deixar a avaliação",
+      "sending": "A enviar…",
+      "yours": "A sua avaliação",
+      "outOfFive": "{stars} de 5",
+      "errors": {
+        "already_reviewed": "Já avaliou esta entrega.",
+        "not_the_buyer": "Só quem recebeu o item o pode avaliar.",
+        "not_deliverable": "Esta entrega ainda não pode ser avaliada.",
+        "moderation": "Essa formulação não é permitida aqui. Reformule, por favor.",
+        "invalid": "Escolha uma avaliação de uma a cinco estrelas."
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "A caminho neste momento: {count}",
       "strikes": "Faltas deste vendedor: {count}",
       "firstItem": "O primeiro artigo dele — ainda não há histórico de entregas.",
-      "escrowPromise": "O montante vencedor fica em depósito até o vencedor confirmar que o artigo chegou."
+      "escrowPromise": "O montante vencedor fica em depósito até o vencedor confirmar que o artigo chegou.",
+      "reviewCount": "{count, plural, one {# avaliação} other {# avaliações}}",
+      "noReviews": "Nenhum comprador o avaliou ainda."
     },
     "history": {
       "title": "Histórico de licitações",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "As licitações sobem em passos de {step} TRX.",
       "summaryReserve": "Não será vendido abaixo do seu preço mínimo.",
       "summaryNoReserve": "Sem preço mínimo — fica para quem licitar mais alto.",
-      "summaryFee": "A plataforma retém a sua comissão da venda; o resto é seu assim que o comprador confirmar que o artigo chegou."
+      "summaryFee": "A plataforma retém a sua comissão da venda; o resto é seu assim que o comprador confirmar que o artigo chegou.",
+      "buyNow": "Preço de compra imediata",
+      "buyNowHint": "Deixe alguém terminar o leilão mais cedo pagando este valor. Deixe vazio para não ter preço imediato.",
+      "buyNowTooLow": "Um preço de compra imediata não pode ser inferior ao preço inicial.",
+      "buyNowBelowReserve": "Um preço de compra imediata não pode ser inferior ao seu preço mínimo — o item seria vendido por um valor que acabou de recusar.",
+      "buyNowRuleNoReserve": "Sem preço mínimo, o preço imediato desaparece assim que alguém licitar.",
+      "buyNowRuleReserve": "Com preço mínimo, o preço imediato mantém-se disponível até as licitações alcançarem o seu mínimo.",
+      "reserveConsequence": "Se as licitações nunca alcançarem o seu preço mínimo, o item não é vendido e o dinheiro de todos os licitantes é libertado.",
+      "summaryBuyNow": "Alguém pode terminá-lo mais cedo pagando {price} TRX."
     },
     "secondChance": {
       "title": "O artigo é seu, se ainda o quiser",
@@ -2976,6 +3014,67 @@
         "gone": "Este leilão já não está disponível.",
         "generic": "Não foi possível concluir. Tente novamente."
       }
+    },
+    "buyNow": {
+      "price": "Ou compre já por {price} TRX",
+      "priceClosed": "Compre já por {price} TRX — já não está disponível",
+      "card": "Compra já {price} TRX",
+      "lead": "Compre já por {price} TRX",
+      "explainer": "Isto termina o leilão imediatamente e você paga o preço do vendedor. O valor é reservado na sua carteira na hora e fica em garantia até você confirmar que o item chegou.",
+      "button": "Comprar já — {price} TRX",
+      "confirmQuestion": "Terminar o leilão e comprar isto por {price} TRX?",
+      "confirm": "Sim, comprar",
+      "cancel": "Ainda não",
+      "outcome": {
+        "ok": "É seu. O leilão terminou e estamos a cobrar o seu pagamento — assim que for liquidado, pediremos um endereço de entrega.",
+        "closed": "Alguém licitou desde que esta página abriu, por isso o preço imediato já não está disponível. Ainda pode licitar.",
+        "insufficient": "Não há saldo disponível suficiente na sua carteira para comprar isto de uma vez.",
+        "gone": "Este item já não tem preço imediato.",
+        "tooSmall": "O preço imediato deste anúncio é pequeno demais para ser liquidado com segurança. Nada foi cobrado — avise o vendedor."
+      }
+    },
+    "reserveExplainer": "O vendedor definiu um preço mínimo que aceita. Enquanto as licitações não o alcançarem, o item não tem de ser vendido.",
+    "yourReserve": "O seu preço mínimo: {reserve} TRX",
+    "reserveGap": "Faltam {gap} TRX",
+    "qna": {
+      "title": "Perguntas sobre este item",
+      "none": "Ainda não há perguntas respondidas.",
+      "ask": "Enviar a pergunta",
+      "askLabel": "Perguntar ao vendedor",
+      "askPlaceholder": "Há algo que precisa de saber antes de licitar?",
+      "askNote": "Só o vendedor vê isto. Se responder, a sua pergunta e a resposta dele aparecem aqui — o seu nome nunca.",
+      "asked": "Enviada. O vendedor consegue vê-la e avisamos se responder.",
+      "answered": "Respondida. A pergunta e a sua resposta já estão no anúncio.",
+      "dismissed": "Descartada. Mais ninguém chegou a vê-la.",
+      "tooMany": "Já tem três perguntas sem resposta neste anúncio. Espere uma resposta antes de perguntar outra vez.",
+      "ownAuction": "Este anúncio é seu.",
+      "closed": "Este leilão já não aceita perguntas.",
+      "alreadyResolved": "Essa pergunta já foi tratada.",
+      "notSeller": "Só o vendedor pode responder a perguntas neste anúncio.",
+      "generic": "Não foi possível enviar. Tente novamente.",
+      "pendingSeller": "À sua espera. Mais ninguém as vê até você responder.",
+      "pendingAsker": "À espera do vendedor. Mais ninguém a vê por enquanto.",
+      "youAsked": "Você perguntou",
+      "someoneAsked": "Alguém perguntou",
+      "sellerSaid": "O vendedor",
+      "answer": "Responder e publicar",
+      "answerPlaceholder": "A sua resposta…",
+      "answerNote": "Responder coloca a pergunta e a sua resposta no anúncio, à vista de todos. O nome de quem perguntou nunca aparece.",
+      "dismiss": "Descartar",
+      "signInToAsk": "Inicie sessão para perguntar ao vendedor."
+    },
+    "mine": {
+      "title": "Os meus leilões",
+      "subtitle": "As pesquisas que guardou e os itens que está a seguir.",
+      "searches": "Pesquisas guardadas",
+      "noSearches": "Ainda não guardou nada.",
+      "browse": "Ver os leilões",
+      "watching": "A seguir",
+      "noWatching": "Ainda não está a seguir nada.",
+      "everything": "Tudo",
+      "saveThis": "Guardar esta pesquisa",
+      "save": "Guardar",
+      "nameIt": "Dê-lhe um nome"
     }
   }
 }

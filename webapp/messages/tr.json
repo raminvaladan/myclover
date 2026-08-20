@@ -978,7 +978,16 @@
       "closed": "Bitti"
     },
     "noActiveLotteries": "Etkin çekiliş yok",
-    "noClosedLotteries": "Geçmiş çekiliş yok"
+    "noClosedLotteries": "Geçmiş çekiliş yok",
+    "seller": {
+      "heading": "SATICI OLARAK",
+      "reviews": "{count, plural, one {# değerlendirme} other {# değerlendirme}}",
+      "delivered": "{settled} teslimattan {delivered} tanesi ulaştı",
+      "inFlight": "Şu anda yolda: {count}",
+      "strikes": "Bu satıcıya verilen ihlaller: {count}",
+      "listings": "AÇIK ARTIRMADA",
+      "buyNow": "hemen al {price} TRX"
+    }
   },
   "messages": {
     "title": "Mesajlar",
@@ -2780,6 +2789,25 @@
         "compensate_winner": "İtiraz kabul edildi — kazanana ürünün değeri ödeniyor.",
         "redraw": "Kargo satıcıya geri döndü, bu yüzden bu çekiliş yeniden yapılacak."
       }
+    },
+    "review": {
+      "title": "Bu satıcıyı değerlendir",
+      "hint": "Ürün ulaştı, yani nasıl geçtiğini anlatabilirsin. Alıcılar bunu onun ilanlarında görecek.",
+      "stars": "Değerlendirmen",
+      "words": "Eklemek istediğin bir şey var mı?",
+      "placeholder": "Ürün nasıldı ve nasıl gönderildi?",
+      "permanent": "Her teslimatı bir kez değerlendirebilirsin ve değerlendirme satıcının profilinde kalır.",
+      "submit": "Değerlendirmeyi bırak",
+      "sending": "Gönderiliyor…",
+      "yours": "Değerlendirmen",
+      "outOfFive": "5 üzerinden {stars}",
+      "errors": {
+        "already_reviewed": "Bu teslimatı zaten değerlendirdin.",
+        "not_the_buyer": "Ürünü yalnızca teslim alan kişi değerlendirebilir.",
+        "not_deliverable": "Bu teslimat henüz değerlendirilemez.",
+        "moderation": "Bu ifadeye burada izin verilmiyor. Lütfen yeniden yaz.",
+        "invalid": "Bir ile beş yıldız arasında bir değerlendirme seç."
+      }
     }
   },
   "productPrize": {
@@ -2849,7 +2877,9 @@
       "inFlight": "Şu anda yolda: {count}",
       "strikes": "Bu satıcının ihlalleri: {count}",
       "firstItem": "İlk ürünü — henüz gösterilecek bir teslimat geçmişi yok.",
-      "escrowPromise": "Kazanan tutar, kazanan ürünün ulaştığını onaylayana kadar emanette tutulur."
+      "escrowPromise": "Kazanan tutar, kazanan ürünün ulaştığını onaylayana kadar emanette tutulur.",
+      "reviewCount": "{count, plural, one {# değerlendirme} other {# değerlendirme}}",
+      "noReviews": "Henüz hiçbir alıcı onu değerlendirmedi."
     },
     "history": {
       "title": "Teklif geçmişi",
@@ -2955,7 +2985,15 @@
       "summaryIncrement": "Teklifler {step} TRX'lik adımlarla yükselir.",
       "summaryReserve": "Rezerv fiyatınızın altına satılmaz.",
       "summaryNoReserve": "Rezerv yok — en yüksek teklifi veren alır.",
-      "summaryFee": "Platform komisyonunu satıştan alır; gerisi, alıcı ürünün ulaştığını onayladığı anda sizindir."
+      "summaryFee": "Platform komisyonunu satıştan alır; gerisi, alıcı ürünün ulaştığını onayladığı anda sizindir.",
+      "buyNow": "Hemen al fiyatı",
+      "buyNowHint": "Birinin bu tutarı ödeyerek açık artırmayı erken bitirmesine izin ver. Anında fiyat istemiyorsan boş bırak.",
+      "buyNowTooLow": "Hemen al fiyatı, başlangıç fiyatının altında olamaz.",
+      "buyNowBelowReserve": "Hemen al fiyatı rezerv fiyatının altında olamaz — ürün, az önce kabul etmeyeceğini söylediğin bir fiyata satılırdı.",
+      "buyNowRuleNoReserve": "Rezerv fiyatı yoksa, ilk teklif geldiği anda anında fiyat kaybolur.",
+      "buyNowRuleReserve": "Rezerv fiyatı varsa, teklifler rezervine ulaşana kadar anında fiyat geçerli kalır.",
+      "reserveConsequence": "Teklifler rezerv fiyatına hiç ulaşmazsa ürün satılmaz ve tüm teklif verenlerin parası serbest bırakılır.",
+      "summaryBuyNow": "Biri {price} TRX ödeyerek bunu erken bitirebilir."
     },
     "secondChance": {
       "title": "Hâlâ istiyorsanız ürün sizin",
@@ -2976,6 +3014,67 @@
         "gone": "Bu açık artırma artık mevcut değil.",
         "generic": "Bu işlem tamamlanamadı. Lütfen tekrar deneyin."
       }
+    },
+    "buyNow": {
+      "price": "Ya da {price} TRX'e hemen satın al",
+      "priceClosed": "{price} TRX'e hemen al — artık geçerli değil",
+      "card": "Hemen al {price} TRX",
+      "lead": "{price} TRX'e hemen satın al",
+      "explainer": "Bu, açık artırmayı hemen bitirir ve satıcının fiyatını ödersin. Tutar cüzdanından anında ayrılır ve ürünün ulaştığını onaylayana kadar emanette tutulur.",
+      "button": "Hemen al — {price} TRX",
+      "confirmQuestion": "Açık artırmayı bitirip bunu {price} TRX'e alalım mı?",
+      "confirm": "Evet, alıyorum",
+      "cancel": "Henüz değil",
+      "outcome": {
+        "ok": "Senin oldu. Açık artırma bitti ve ödemeni şimdi tahsil ediyoruz — hesaplaşma tamamlanır tamamlanmaz teslimat adresini soracağız.",
+        "closed": "Bu sayfa açıldığından beri biri teklif verdi, bu yüzden anında satın alma fiyatı artık geçerli değil. Yine de teklif verebilirsin.",
+        "insufficient": "Bunu tek seferde satın almak için cüzdanında yeterli kullanılabilir bakiye yok.",
+        "gone": "Bu ürünün artık anında satın alma fiyatı yok.",
+        "tooSmall": "Bu ilanın anında satın alma fiyatı güvenle hesaplaşmak için fazla küçük. Hiçbir tutar alınmadı — lütfen satıcıya haber ver."
+      }
+    },
+    "reserveExplainer": "Satıcı kabul edeceği en düşük fiyatı belirledi. Teklifler o fiyata ulaşana kadar ürünün satılması gerekmez.",
+    "yourReserve": "Rezerv fiyatın: {reserve} TRX",
+    "reserveGap": "{gap} TRX kaldı",
+    "qna": {
+      "title": "Bu ürünle ilgili sorular",
+      "none": "Henüz hiçbir soru yanıtlanmadı.",
+      "ask": "Soruyu gönder",
+      "askLabel": "Satıcıya sor",
+      "askPlaceholder": "Teklif vermeden önce bilmen gereken bir şey var mı?",
+      "askNote": "Bunu yalnızca satıcı görür. Yanıtlarsa sorun ve yanıtı burada görünür — adın asla görünmez.",
+      "asked": "Gönderildi. Satıcı görebilir ve yanıtlarsa sana haber vereceğiz.",
+      "answered": "Yanıtlandı. Soru ve yanıtın artık ilanda.",
+      "dismissed": "Kapatıldı. Başka kimse görmedi.",
+      "tooMany": "Bu ilanda yanıtlanmamış üç sorun var. Tekrar sormadan önce yanıt bekle.",
+      "ownAuction": "Bu senin kendi ilanın.",
+      "closed": "Bu açık artırma artık soru kabul etmiyor.",
+      "alreadyResolved": "Bu soru zaten ele alındı.",
+      "notSeller": "Bu ilandaki soruları yalnızca satıcı yanıtlayabilir.",
+      "generic": "Gönderilemedi. Lütfen tekrar dene.",
+      "pendingSeller": "Seni bekliyor. Sen yanıtlayana kadar başka kimse göremez.",
+      "pendingAsker": "Satıcıyı bekliyor. Şimdilik başka kimse göremez.",
+      "youAsked": "Sen sordun",
+      "someoneAsked": "Biri sordu",
+      "sellerSaid": "Satıcı",
+      "answer": "Yanıtla ve yayımla",
+      "answerPlaceholder": "Yanıtın…",
+      "answerNote": "Yanıtlamak, soruyu ve yanıtını herkesin görebileceği şekilde ilana koyar. Soruyu soranın adı asla gösterilmez.",
+      "dismiss": "Kapat",
+      "signInToAsk": "Satıcıya soru sormak için giriş yap."
+    },
+    "mine": {
+      "title": "Açık artırmalarım",
+      "subtitle": "Kaydettiğin aramalar ve takip ettiğin ürünler.",
+      "searches": "Kayıtlı aramalar",
+      "noSearches": "Henüz bir şey kaydetmedin.",
+      "browse": "Açık artırmalara göz at",
+      "watching": "Takip edilenler",
+      "noWatching": "Henüz hiçbir şeyi takip etmiyorsun.",
+      "everything": "Her şey",
+      "saveThis": "Bu aramayı kaydet",
+      "save": "Kaydet",
+      "nameIt": "Bir ad ver"
     }
   }
 }
