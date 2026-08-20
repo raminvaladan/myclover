@@ -122,7 +122,26 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
             ? RawJson.Ok(json)
             : throw new NotFoundException();
 
-    /// <summary>What a bidder sends. <c>max_sun</c> is an AUTHORISATION, not the board price.</summary>
+    /// <summary>
+    /// What a bidder sends. <c>max_sun</c> is an AUTHORISATION, not the board price.
+    ///
+    /// <para><b>🩸🩸 A6: EVERY <c>[FromBody]</c> PARAMETER ON THIS CONTROLLER IS NULLABLE, AND THAT IS
+    /// THE SURFACE SWITCH TALKING.</b> A5 found this leak and fixed one half of it — it made
+    /// <c>AskRequest.Body</c> nullable so a malformed value could not be told apart from a
+    /// well-formed one. But a nullable PROPERTY does not make the PARAMETER optional: with no body at
+    /// all, model binding still answered <c>"The body field is required."</c> as a <b>400 — before a
+    /// line of the action ran, and so before the switch was ever consulted.</b> A6's own deploy probe
+    /// caught it by sending an empty body to six routes and a control to three: <c>bid</c>,
+    /// <c>second-chance</c>, <c>questions</c>, <c>answer</c>, <c>saved-searches</c> and the listing
+    /// route all answered 400 while <c>buy-now</c>, <c>retract</c> and <c>dismiss</c> — which take no
+    /// body — correctly answered 404. **A dark route that answers 400 to one probe and 404 to another
+    /// is not dark.**</para>
+    ///
+    /// <para>🎯 Nullable here means binding ALWAYS succeeds, the switch ALWAYS decides, and dark is one
+    /// answer for everybody. The service then refuses a missing field with a sentence a human can act
+    /// on — which is a better 400 than the framework's anyway, and it arrives only once the surface is
+    /// open.</para>
+    /// </summary>
     public sealed record BidRequest(long MaxSun);
 
     /// <summary>
@@ -145,14 +164,16 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [EnableRateLimiting(RateLimitPolicies.AuctionBid)]
     [HttpPost("{id:guid}/bid")]
     [AllowAnonymous]
-    public async Task<IActionResult> Bid(Guid id, [FromBody] BidRequest body, CancellationToken ct)
+    public async Task<IActionResult> Bid(Guid id, [FromBody] BidRequest? body, CancellationToken ct)
     {
         // 🩸 `[AllowAnonymous]` + a NULLABLE caller, on a route that plainly requires an account.
         // The FallbackPolicy runs in middleware, ahead of every line here, so left in charge it would
         // answer a dark route by SESSION (401 anonymous / 404 authenticated) instead of by SWITCH.
         // `BidAsync` asks the switch first and the session second, so dark is one answer for everyone
         // and 401 means what it should: the surface is open and you are not signed in.
-        var r = await auctions.BidAsync(id, User.UserId(), body.MaxSun, ct);
+        // 0 when there was no body. `BidAsync` asks the switch BEFORE it looks at the amount, so a
+        // dark route still answers 404 and an open one answers "A bid has to be an amount."
+        var r = await auctions.BidAsync(id, User.UserId(), body?.MaxSun ?? 0, ct);
         return Ok(new
         {
             outcome = r.Outcome,
@@ -228,9 +249,12 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("{id:guid}/second-chance")]
     [AllowAnonymous]
-    public async Task<IActionResult> SecondChance(Guid id, [FromBody] SecondChanceRequest body, CancellationToken ct)
+    public async Task<IActionResult> SecondChance(Guid id, [FromBody] SecondChanceRequest? body, CancellationToken ct)
     {
-        var r = await auctions.RespondToSecondChanceAsync(id, User.UserId(), body.Accept, ct);
+        // 🩸 `bool?`, not `?? false`. A missing body must NOT quietly read as "no, I decline" — that
+        // would let a dropped request throw away somebody's claim on an item. The service refuses a
+        // null answer with a 400, AFTER the switch has decided.
+        var r = await auctions.RespondToSecondChanceAsync(id, User.UserId(), body?.Accept, ct);
         return Ok(new { outcome = r.Outcome, amount_sun = r.AmountSun, available_sun = r.AvailableSun });
     }
 
@@ -291,9 +315,9 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("{id:guid}/questions")]
     [AllowAnonymous]
-    public async Task<IActionResult> Ask(Guid id, [FromBody] AskRequest body, CancellationToken ct)
+    public async Task<IActionResult> Ask(Guid id, [FromBody] AskRequest? body, CancellationToken ct)
     {
-        var r = await auctions.AskQuestionAsync(id, User.UserId(), body.Body ?? "", ct);
+        var r = await auctions.AskQuestionAsync(id, User.UserId(), body?.Body ?? "", ct);
         return Ok(new { outcome = r.Outcome, question_id = r.QuestionId });
     }
 
@@ -311,8 +335,8 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("questions/{questionId:guid}/answer")]
     [AllowAnonymous]
-    public async Task<IActionResult> Answer(Guid questionId, [FromBody] AnswerRequest body, CancellationToken ct)
-        => Ok(new { outcome = await auctions.AnswerQuestionAsync(questionId, User.UserId(), body.Body ?? "", ct) });
+    public async Task<IActionResult> Answer(Guid questionId, [FromBody] AnswerRequest? body, CancellationToken ct)
+        => Ok(new { outcome = await auctions.AnswerQuestionAsync(questionId, User.UserId(), body?.Body ?? "", ct) });
 
     /// <summary>Decline to answer. It stays private for ever, and the asker is not told. Marketplace A5.</summary>
     [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
@@ -352,11 +376,11 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost("saved-searches")]
     [AllowAnonymous]
-    public async Task<IActionResult> SaveSearch([FromBody] SaveSearchRequest body, CancellationToken ct)
+    public async Task<IActionResult> SaveSearch([FromBody] SaveSearchRequest? body, CancellationToken ct)
         => Ok(new
         {
             id = await auctions.SaveSearchAsync(
-                User.UserId(), body.Label ?? "", body.Q, body.Category, body.Sort, ct),
+                User.UserId(), body?.Label ?? "", body?.Q, body?.Category, body?.Sort, ct),
         });
 
     /// <summary>Forget one. Scoped to its owner, so somebody else's id deletes nothing. Marketplace A5.</summary>
@@ -389,11 +413,14 @@ public sealed class AuctionsController(AuctionService auctions, AuctionBoardServ
     [EnableRateLimiting(RateLimitPolicies.AuctionWrite)]
     [HttpPost]
     [AllowAnonymous]
-    public async Task<IActionResult> Create([FromBody] CreateRequest body, CancellationToken ct)
+    public async Task<IActionResult> Create([FromBody] CreateRequest? body, CancellationToken ct)
     {
+        // An empty body becomes an all-zero input, which `CreateAsync` refuses on its own terms
+        // (no such product, a start price below the floor) — after the switch and the creator gate.
         var id = await auctions.CreateAsync(User.UserId(), User.Role(), new AuctionService.CreateAuctionInput(
-            body.ProductId, body.StartPriceSun, body.ReservePriceSun, body.BidIncrementSun,
-            body.DurationHours, body.StartsAt, body.BuyNowPriceSun), ct);
+            body?.ProductId ?? Guid.Empty, body?.StartPriceSun ?? 0, body?.ReservePriceSun,
+            body?.BidIncrementSun ?? 0, body?.DurationHours ?? 0, body?.StartsAt,
+            body?.BuyNowPriceSun), ct);
         return RawJson.Created($$"""{"id":"{{id}}"}""");
     }
 

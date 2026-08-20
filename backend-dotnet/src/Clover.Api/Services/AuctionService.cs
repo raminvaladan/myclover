@@ -417,15 +417,23 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
     /// not be blocked by a wallet service having a bad minute.</para>
     /// </summary>
     public async Task<SecondChanceResult> RespondToSecondChanceAsync(
-        Guid auctionId, string? userId, bool accept, CancellationToken ct = default)
+        Guid auctionId, string? userId, bool? accept, CancellationToken ct = default)
     {
         await using var conn = await db.OpenAsync(ct);
         // Switch, THEN session — the ordering that makes a dark route 404 for everybody.
         await AssertSurfaceOpenAsync(conn, userId, ct);
         var user = RequireUser(userId);
 
+        // 🩸 A6: `bool?` so the ROUTE's body can be nullable — model binding runs ahead of every line
+        // here, so a required body answered 400 on a dark surface while a well-formed one answered
+        // 404. Refused HERE instead, which is after the switch has spoken. And refused rather than
+        // defaulted: silently reading a missing answer as "declined" would throw away somebody's
+        // claim on an item because a request lost its body.
+        if (accept is null)
+            throw new BadRequestException("Say whether you are taking the item.");
+
         long chainSun = 0, feeBuffer = 0;
-        if (accept)
+        if (accept.Value)
         {
             var ctx = await LoadBidContextAsync(conn, auctionId, user, ct);
             if (ctx.Address is null)
@@ -442,7 +450,7 @@ public sealed class AuctionService(Db db, WalletServiceClient wallet, ILogger<Au
             select res_outcome as Outcome, res_amount_sun as AmountSun, res_available_sun as AvailableSun
               from public.auction_second_chance_respond(@aid::uuid, @uid::uuid, @accept, @chain, @fee, 180)
             """,
-            new { aid = auctionId, uid = user, accept, chain = chainSun, fee = feeBuffer },
+            new { aid = auctionId, uid = user, accept = accept.Value, chain = chainSun, fee = feeBuffer },
             cancellationToken: ct));
 
         log.LogInformation("Auction {Auction}: second chance answered by {User} — {Outcome}",
