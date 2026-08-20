@@ -14,9 +14,9 @@ M3/M4 fulfilment core delivers it — and the buyer rates the seller, which show
 have open. **Read §3k for what A5 built and what it found**, then §3h (A4's capture, which A5's
 Buy-It-Now routes through rather than duplicating) and §2 (what is actually live on the box).
 
-The next phase is **A6 — hardening, and the switch.** Concurrency load test, rate limits on bidding, an
-RLS audit over the six auction tables per the column-grant recipe, a full E2E — **and A6 is what flips
-`auctions_enabled`.**
+The next phase is **A6 — hardening, and the switch. Its brief is §3l.** Concurrency load test, rate
+limits on bidding, an RLS audit over the eight auction tables per the column-grant recipe, a full E2E —
+**and A6 is what flips `auctions_enabled`.**
 
 **One sentence of orientation:** every phase that had to exist now does; what remains is proving the
 thing under load and opening the door.
@@ -94,12 +94,12 @@ Ordered by what blocks what. Nothing above the line can be skipped to reach the 
 
 **Phases, in order**
 
-1. **A6 — hardening, and the switch.** ▶ NEXT. Concurrency load test, rate limits on bidding, an RLS
-   audit over `auctions` / `auction_bids` / `auction_ledger` / `auction_watchers` /
-   `auction_second_chances` / **`auction_questions`** / **`auction_saved_searches`** /
-   **`marketplace_reviews`** per the column-grant recipe, full E2E. **A6 is what flips
-   `auctions_enabled`** — and it should not, until a human has run one real capture (below). It also
-   owns the `/my-auctions` sidebar entry A5 deliberately left off a dark surface.
+1. **A6 — hardening, and the switch.** ▶ NEXT. **Full brief in §3l.** Concurrency load test, rate
+   limits on bidding, an RLS audit over the eight auction tables per the column-grant recipe, full E2E.
+   **A6 is what flips `auctions_enabled`** — and it must not, until a human has run one real capture
+   (below). It also owns the `/my-auctions` sidebar entry A5 deliberately left off a dark surface.
+   🩸 Note before flipping: the sweeper reads no switch, so turning it back off hides the surface but
+   does not stop the machine — see §3l.5.
 2. **P3–P4** — the product-lottery announcement, and Ramin's own end-to-end run.
 
 **Owed, but not blocking a phase**
@@ -1217,6 +1217,162 @@ real bug you have just fixed.**
 - Saved searches do not notify. Its own phase, if it is ever wanted.
 
 
+## 3l. ⛔ What A6 must do — the brief
+
+**A6 is the phase that opens the door.** Every phase before it built the machine; A6 proves the machine
+survives contact and then flips one boolean. That makes it the only phase in this initiative whose
+output is mostly *evidence* rather than code — and the only one that can hurt strangers if it is done
+optimistically.
+
+The plan's row: **concurrency load test, rate limits on bidding, an RLS audit, full E2E — and A6 is
+what flips `auctions_enabled`.**
+
+### 3l.0 🚨 The precondition, and it is NOT A6's to satisfy
+
+**No human has ever run the capture leg against a real wallet.** Everything about it is proven in
+`BEGIN … ROLLBACK`, mutation-tested, and was watched running live through the dust guard with **0
+broadcast** — but no real TRX has ever moved through `AuctionSettlementService`. **A6 must not flip the
+switch before that has happened.** Conditions are in §7: two accounts (a seller cannot bid on their own
+item — refused in SQL), an opening price at or above the ~5 TRX settlement floor, and the bidder's
+wallet holding the price **plus** 0.5 TRX. Watch `pm2 logs clover-api | grep -i auction`.
+
+A6 can do all four of its own jobs before that run. It just cannot finish.
+
+### 3l.1 The concurrency load test — what is actually being tested
+
+**The contended object is one row.** Every bid takes `FOR UPDATE` on its `auctions` row, and an
+auction's last minutes are precisely when every bidder in the world wants that row. So the test is not
+"can the API take N requests" — it is **"does the A1 invariant still hold after N bidders have raced
+for one row"**.
+
+Assert *after* the storm, not during it:
+- exactly **one** live `bid_hold` on the auction, and it belongs to whoever is showing as top bidder
+  (this is `claim_auction_bid`'s own closing assertion — the load test proves it holds under contention
+  rather than in isolation);
+- `auction_bids_one_active_per_bidder` never violated;
+- `auction_ledger_one_live_hold` never violated;
+- **zero deadlocks** in the Postgres log.
+
+🩸 **A load test with one bidder proves nothing.** The deadlock A1's header warns about is between two
+*different* bidders outbidding each other — it is prevented by locking both affected users in ONE
+statement with `ORDER BY id`, and it would only ever appear under exactly this load. The test needs at
+least two bidders racing, and ideally a third joining mid-race.
+
+⚠️ **There are TWO paths and they fail differently.** `claim_auction_bid` takes the chain balance as a
+parameter, so SQL can be hammered directly with no wallet service at all — that tests the lock. But it
+does **not** test `AuctionService.BidAsync`, whose whole point is the ORDER of things: switch, wallet
+lookup, chain read (an HTTP hop), and only then the lock. Driving only the SQL would miss a stall
+caused by the wallet service, which is the failure this ordering exists to prevent. Test both.
+
+🩸 **The anti-snipe extension is inside the bid transaction.** A load test aimed at the last 300 seconds
+must assert that `ends_at` moved and `extension_count` rose **exactly once per accepted bid** — not once
+per request, and not once per storm. A double extension is as wrong as none.
+
+🩸 **Race a Buy-It-Now against a bid.** They take the same row lock and both close the auction. Whoever
+loses must come back with a clean token (`buy_now_closed` / `too_low:<min>`), never a half-write: after
+the race there is still exactly one `won` bid and one live hold.
+
+### 3l.2 Rate limits on bidding — what exists, and the number nobody has justified
+
+**Read off the deployed config (2026-08-24):** `Clover.Throttle` is `Enabled: true`, a **global**
+fixed-window bucket of **60 requests / 60 s** keyed per authenticated user (per client IP when
+anonymous), plus four named policies — `auth-register` 5, `auth-login` 10, `auth-forgot` 3,
+`buy-ticket` 10. **`AuctionsController` carries no `[EnableRateLimiting]` at all**, so every auction
+route today sits under the global 60/min and nothing tighter.
+
+- 🩸 **The route that most needs a limit is not `bid`, it is `affordability`.** It reads the chain over
+  HTTP on **every** call and is anonymous-callable (it 401s without a session, but the switch is asked
+  first). It is the cheapest way to make this platform hammer the Go wallet service on somebody else's
+  behalf. `bid` at least takes a lock and does real work.
+- ⚠️ **A tight per-user bucket on bidding is NOT obviously correct, and the reason is the anti-snipe
+  window.** The endgame is exactly when a legitimate bidder bids most — a limit that refuses a genuine
+  last-second bid hands the item to whoever bid earlier, which is the *same harm sniping causes*.
+  Whatever number A6 picks has to be justified against the 300 s window and written down, not guessed.
+- ⚠️ **Buckets are per-process.** `clover-api` is a single PM2 **fork** instance today (verified
+  2026-08-24), so in-process is correct. If it is ever scaled, back these with the Redis already on the
+  box — and keep the in-memory path as the graceful fallback, because the limiter must never be a SPOF.
+- 🎯 The 429 body shape and `Retry-After` are already established by `RateLimitingExtensions`; a new
+  policy inherits both. Do not invent a second rejection shape.
+
+### 3l.3 The RLS audit — eight tables, and the audit is NOT "add policies"
+
+**Read off the live database, 2026-08-24:**
+
+```
+auctions · auction_bids · auction_ledger · auction_watchers · auction_second_chances ·
+marketplace_reviews · auction_questions · auction_saved_searches
+    → RLS enabled on all 8, POLICIES on all 8: zero, browser table/column privileges: zero
+```
+
+That is already the correct posture, and it is deliberate: **the closed door is the GRANT, not the
+policy** (rule 6). `service_role` only; the API is the only reader. So A6's audit is not "write
+policies" — writing them would be actively wrong, because a row policy cannot see
+`marketplace_settings.auctions_enabled` and a signed-in client could then read an auction from a
+surface the operator had switched off. That is the trade A2 refused, in writing.
+
+**The audit is: prove the door is still shut, and that it stays shut.**
+- All **three** counts, per table: table privileges, **column** privileges, and function **EXECUTE**.
+  `pg_default_acl` on this stack grants `ALL ON TABLES` *and* `EXECUTE ON FUNCTIONS` to
+  `anon`/`authenticated`, so every new object is open by default and every REVOKE is load-bearing.
+  See [[rls-column-grants-critical]] §2026-07-25 — that is the recipe, and it was written after a
+  migration that granted only column-scoped SELECT still left 30 table and 252 column grants behind.
+- 🩸 **"No policy permits it" ⇏ "nobody uses it".** SECURITY INVOKER triggers run with the *caller's*
+  privileges, so a user writing a child row can need UPDATE on a parent table it appears in no policy
+  for. Revoking on that reasoning once broke posting a comment and following a user on live prod.
+  Check every trigger on the eight tables for `SECURITY INVOKER` before concluding a grant is dead.
+- ⚠️ **A `no_client_access` policy is PERMISSIVE with `USING(false)`** — testing a policy's mere
+  *existence* counts it as a real path. Test `qual <> 'false'`.
+- 🎯 Put the smoke test **inside** the dry-run transaction: `BEGIN; <changes>; SET LOCAL ROLE
+  authenticated; SET LOCAL request.jwt.claims = …; <real user actions>; ROLLBACK;`
+
+### 3l.4 The E2E, end to end and by a person
+
+List → browse → watch → ask a question → get it answered → bid → be outbid → raise → win on the clock
+**and separately** win by Buy-It-Now → the capture confirms on chain → the escrow opens → address →
+postage → confirmation → the escrow releases → **rate the seller** → see the rating on their profile
+and on their next listing. Then the unhappy paths: reserve not met, a capture that fails, a
+second-chance offer accepted and declined, a dispute.
+
+⚠️ **Do it on the surface, not through SQL.** Every phase so far has been proven in `BEGIN … ROLLBACK`,
+which is the right tool for an invariant and the wrong one for a product: it cannot tell you that a
+button is unreachable on a phone, that a countdown hides the bid box, or that a token renders as a raw
+key. P2's deploy probe found three defects by reading the whole page — see
+[[read-the-whole-surface-not-your-diff]].
+
+### 3l.5 🩸 Flipping the switch is less reversible than it looks
+
+One `UPDATE platform_settings … 'auctions_enabled' = true`. But:
+
+**`AuctionSweeper` and `AuctionSettlementService` read NO switch at all** — closing an auction somebody
+has bid on, and collecting a payment somebody authorised, are *obligations*, and rule 5 of this
+initiative says an operator flipping a flag must never be able to strand reserved coin. So:
+
+🎯 **Turning the switch back off hides the surface; it does not stop the machine.** Once a bid exists,
+the clock still closes it, the capture still runs, the escrow still opens and the fulfilment clock still
+ticks. That is correct and must stay correct — but it means "we can always turn it off again" is only
+true *before the first bid*. A6 should say this out loud to whoever authorises the flip.
+
+### 3l.6 What else A6 owns
+
+- **The `/my-auctions` sidebar entry.** A5 deliberately left it off: while the surface is dark that page
+  is empty for every member on the platform, which is the same call M3 made for `/fulfilments`. The
+  moment the switch flips, the link should exist — today the only way in is the "Save this search" link
+  on `/auctions`.
+- **A last read of `marketplace_settings`** before the flip: the fulfilment clocks (`address_days` 7,
+  `ship_days` 7, `confirm_days` 30), `auction_max_days` 14, `auction_anti_snipe_secs` 300,
+  `auction_second_chance_hours` 48, `auction_capture_max_attempts` 3. These are the numbers strangers
+  will live under, and nobody has reviewed them since they were defaults.
+
+### 3l.7 What A6 must NOT do
+
+- **It must not flip the switch before a human has run one real capture on mainnet.** §3l.0.
+- **It must not add RLS policies to the auction tables.** §3l.3 — that would punch a hole through the
+  surface switch, not close one.
+- **It must not "fix" the sweeper to read the switch.** §3l.5 — that is rule 5, and it exists so an
+  operator cannot strand somebody's coin.
+- **It must not pick a bid rate limit without justifying it against the anti-snipe window.** §3l.2.
+
+
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
 So a later phase can tell what exists without reading five commits.
@@ -1377,7 +1533,12 @@ forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c
   See §3h.
 - ✅ **AD2 — DONE.** Control room, escrow monitor, auction console, and the §2.5 wallet split. The
   SWEEP is deliberately NOT built — see §3i.
-- **A5–A6** — eBay parity and the hardening pass, then the switch.
+- ✅ **A5 — DONE.** Buy-It-Now, reserve UX, ratings, Q&A, the seller page and saved searches, all
+  probed on production and mutation-tested three times. ⚠️ The note that used to sit here — "eBay parity
+  and the hardening pass" as one line — understated it: A5 also **found and fixed a real A4 defect on
+  the shared cascade path**, and its first probe went green while the bug was still there. See §3k.
+- **A6** — the hardening pass, then the switch. **Brief in §3l.** Its four jobs can all be done before
+  the mainnet capture run below; it just cannot finish without it.
 
 ### Not caused by this initiative, still true
 - 🩸 **The whole site serves soft 404s.** `/lottery/<bogus>` and paths matching no route return
