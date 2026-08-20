@@ -21,7 +21,7 @@ const short = (s: unknown) => {
   return v.length > 14 ? `${v.slice(0, 6)}…${v.slice(-4)}` : v
 }
 
-export type AuditCategory = 'user' | 'lottery' | 'finance' | 'comment' | 'broadcast' | 'game' | 'other'
+export type AuditCategory = 'user' | 'lottery' | 'finance' | 'comment' | 'broadcast' | 'game' | 'marketplace' | 'other'
 
 /** Categories shown as filter chips (in display order). */
 export const AUDIT_CATEGORIES: { value: AuditCategory; label: string }[] = [
@@ -31,6 +31,9 @@ export const AUDIT_CATEGORIES: { value: AuditCategory; label: string }[] = [
   { value: 'comment', label: 'Comments' },
   { value: 'broadcast', label: 'Broadcast' },
   { value: 'game', label: 'Games' },
+  // AD2. Without a chip the category exists and is unreachable — the filter would be the one place a
+  // money verdict is invisible.
+  { value: 'marketplace', label: 'Marketplace' },
 ]
 
 /**
@@ -40,6 +43,11 @@ export const AUDIT_CATEGORIES: { value: AuditCategory; label: string }[] = [
  */
 const CATEGORY_RESOURCES: Partial<Record<AuditCategory, string[]>> = {
   game: ['game', 'game_match'],
+  // Marketplace AD2. A dispute verdict has audited under resource `dispute` since M4 and fell through
+  // to `other` — filed under a chip nobody clicks, with no deep link, which for the one action here
+  // that MOVES REAL FUNDS is the wrong place for it. Escrow and auction are listed alongside for the
+  // day something audits under them.
+  marketplace: ['dispute', 'escrow', 'auction'],
   // Broadcast covers both announcement surfaces: the in-app notification feed and the Telegram channel.
   // Keep this in step with categoryOf() below — a resource that maps into a category here but not there
   // would appear under the filter and then be labelled as something else in the row.
@@ -96,6 +104,9 @@ function categoryOf(resource: string | null, action: string): AuditCategory {
   const r = (resource || action.split('.')[0] || '').toLowerCase()
   if (r === 'user' || r === 'lottery' || r === 'finance' || r === 'comment' || r === 'broadcast') return r
   if (r === 'game' || r === 'game_match') return 'game'
+  // Keep in step with CATEGORY_RESOURCES above — a resource that maps into a category there but not
+  // here would appear under the filter and then be labelled as something else in the row.
+  if (r === 'dispute' || r === 'escrow' || r === 'auction' || r === 'marketplace') return 'marketplace'
   // Telegram posts file under Broadcast: an operator filtering "announcements" means both the in-app
   // feed and the channel, and splitting them would hide half the answer behind a chip nobody clicks.
   if (r === 'telegram' || r === 'social') return 'broadcast'
@@ -232,6 +243,11 @@ function targetHref(category: AuditCategory, action: string, resourceId: string 
       return resourceId && (action === 'game.open_dispute' || action === 'game.void_match' || action === 'game.award_match')
         ? `/admin/games/matches/${resourceId}`
         : '/admin/games'
+    // A verdict points at the dispute it ruled on; anything else at the control room.
+    case 'marketplace':
+      if (resourceId && action === 'marketplace.rule_dispute') return `/admin/marketplace/disputes/${resourceId}`
+      if (resourceId && action.startsWith('auction.')) return `/admin/marketplace/auctions/${resourceId}`
+      return '/admin/marketplace'
     default: return null
   }
 }

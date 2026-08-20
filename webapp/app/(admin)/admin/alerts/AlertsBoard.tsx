@@ -23,6 +23,13 @@ const CATEGORY_LABEL: Record<string, string> = {
   network: 'Network',
   security: 'Security',
   creators: 'Creator applications',
+  // Marketplace M3/M4/A4 raise under these three. Absent, they rendered as the RAW key — an alert
+  // saying "escrow" where every other row says "Payouts", which reads as a bug in the alert rather
+  // than a fact about the escrow. `marketplace_run_alert_checks()` and the A4 capture guards are
+  // where they come from.
+  escrow: 'Escrow',
+  shipping: 'Deliveries',
+  marketplace: 'Marketplace',
 }
 const catLabel = (c: string) => CATEGORY_LABEL[c] ?? c
 

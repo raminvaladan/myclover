@@ -51,11 +51,15 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     // metrics and the Phase 2 board preview. The section itself may still be dark — this panel is how
     // that gets changed, so it is visible whether or not anyone can play yet.
     { label: 'Games', icon: I.dice, href: '/admin/games', cap: 'games.view' },
+    // Marketplace AD2. It moved OUT of Communication and up here beside Games when it stopped being
+    // "a dispute queue" and became a product line holding customer money: /admin/marketplace is now
+    // the control room and links to escrows, auctions and the disputes queue underneath it — the same
+    // shape /admin/games has. The M4 comment that used to sit below ("one entry, a menu of empty
+    // pages is not a section") was right when the only actionable surface was arbitration; A4 gave
+    // this section escrowed pots, live auctions and captures that need a human, so it is a section now.
+    { label: 'Marketplace', icon: I.shield, href: '/admin/marketplace', cap: 'marketplace.view' },
   ] },
   { title: 'Communication', items: [
-    // Marketplace M4. One entry: the dispute queue is the only marketplace surface an operator has
-    // to act on, and a menu of empty pages is not a section.
-    { label: 'Disputes', icon: I.shield, href: '/admin/marketplace/disputes', cap: 'marketplace.view' },
     { label: 'Support', icon: I.lifebuoy, href: '/admin/support', cap: 'support.view' },
     { label: 'Broadcast', icon: I.megaphone, href: '/admin/broadcast', cap: 'broadcast.send' },
   ] },

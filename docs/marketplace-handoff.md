@@ -1,6 +1,6 @@
 # Marketplace — everything shipped, everything owed, and where it goes next
 
-**Updated 2026-08-22, at the close of the session that shipped A4.**
+**Updated 2026-08-23, at the close of the session that shipped AD2.**
 Read this first, then `docs/marketplace-plan.md` for the full 18-phase plan.
 **Every number below was read off the live database and the deployed box, not from memory.** Where
 something is unproven, it says so.
@@ -12,10 +12,10 @@ clock decides, the winner's payment is captured on-chain, an escrow opens and th
 core delivers it — the same core a product lottery uses, with no branch of its own. **Read §3h for
 what A4 built and what it found.**
 
-The next phase is **A5 (eBay parity — Buy-It-Now, seller ratings, Q&A)** or **AD2 (the admin
-consoles)**; either can go first, and AD2 is the one an operator will feel first, because a capture
-that lands in an unknown state currently has no screen. **A6 is what flips the switch**, after a
-concurrency load test, rate limits on bidding and an RLS audit.
+The next phase is **A5 (eBay parity — Buy-It-Now, seller ratings, Q&A)**, and then **A6**, which is
+what flips the switch after a concurrency load test, rate limits on bidding and an RLS audit.
+**AD2 shipped** — an operator can now see whose money is in each escrow wallet, every escrow and its
+clock, and any auction capture parked waiting for a human. **Read §3i.**
 
 🚨 **`auctions_enabled` IS STILL `false`, and A4 did not change that.** It is A6's to flip, and the
 reason is no longer "the money leg is missing" — it is that the money leg has never been run by a
@@ -42,7 +42,8 @@ human against a real wallet. See §7.
 | **A2 — Bidding UX (dark)** | ✅ built, deployed, probed | `c7c46ec` + `43f20a0` |
 | **A3 — Listings + discovery (dark)** | ✅ built, deployed, probed | `6a5e444` |
 | **A4 — Capture + settlement (dark)** | ✅ built, deployed, probed | this session |
-| A5 — eBay parity · AD2 — admin consoles | ▶ **NEXT** (either order) | — |
+| **AD2 — Marketplace admin consoles** | ✅ built, deployed, probed | this session |
+| A5 — eBay parity | ▶ **NEXT** | — |
 | P3–P4, A6 | not started | — |
 
 The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online, `https://myclover.win` → 200,
@@ -65,7 +66,7 @@ stays dark because nobody has yet run it with a real wallet, not because anythin
 | **Money floor** | spendable balance (M0), fee console (F1), auction holds (A1) | — |
 | **Product lottery** | model (M2), escrow + fulfilment (M3), disputes (M4), creation + draw (P1), reminders + forfeit (P1b), public page + country gate (P2) | nothing |
 | **Auction** | hold engine + sweeper + reconciler ownership (A1), bidding UX + item page + API (A2), create wizard + listings + discovery + watchlist + SEO (A3), **capture + escrow + second chance (A4)** | eBay parity (A5), hardening + open (A6) |
-| **Admin** | primitives (AD1), dispute arbitration (M4) | remaining toolbars + the escrow-wallet surface in `/admin/finance` (AD2) |
+| **Admin** | primitives (AD1), dispute arbitration (M4), **control room + escrow monitor + auction console + the §2.5 wallet split (AD2)** | the escrow-wallet SWEEP (its own phase), a product-lottery panel in `/admin/lotteries/[id]`, the category manager |
 | **Switches** | `products_enabled` **ON** | `auctions_enabled` **OFF** — **A6 flips it**, after the hardening pass and a human's first real capture |
 
 ⚠️ **Ramin's, not a phase's:** the product-lottery path is live on mainnet and has never been run
@@ -73,7 +74,7 @@ end to end by a human. See §7.
 
 ---
 
-## 2. Live database state, read on 2026-08-22 (after A4)
+## 2. Live database state, read on 2026-08-23 (after AD2)
 
 ```
 tables    products, product_images, escrows, fulfillments, disputes, dispute_evidence,
@@ -117,7 +118,8 @@ Applied for this initiative: `20260816120000` (M0), `20260816180000` (F1), `2026
 `20260819180000` (country mandatory), `20260820100000` (P2 — the country gate),
 `20260821100000`+`20260821100100` (A1 — the auction hold engine),
 `20260821200000` (A3 — the watchlist + three listing indexes),
-`20260822100000`+`20260822100100` (A4 — the capture, the escrow arm and the second chance).
+`20260822100000`+`20260822100100` (A4 — the capture, the escrow arm and the second chance),
+`20260823100000` (AD2 — the escrow-wallet accounting split; **no new table, no new label**).
 
 ✅ **What A4 found missing and fixed, measured 2026-08-21 and closed 2026-08-22:** `escrows` accepted
 ONLY a lottery — `escrows_source_kind_check` was `CHECK (source_kind = 'lottery')`, `escrows_source_arm`
@@ -142,7 +144,8 @@ auction escrow **unchanged** — the migration asserts that and will fail loudly
 `auction_hold_sun` · `claim_auction_bid` · `release_auction_hold` · `retract_bid` ·
 `auction_close_due` · `auction_ledger_block_rewrite` · `auction_bids_block_rewrite` · **A4:**
 `auction_settle_due` · `auction_offer_next_runner_up` · `auction_capture_confirmed` ·
-`auction_capture_failed` · `auction_second_chance_respond` · `auction_second_chance_expire`
+`auction_capture_failed` · `auction_second_chance_respond` · `auction_second_chance_expire` ·
+**AD2:** `escrow_wallet_accounting`
 
 ### Code surfaces
 
@@ -168,6 +171,10 @@ auction escrow **unchanged** — the migration asserts that and will fail loudly
   `AuctionBoardService`'s `you.second_chance` + the live-claim guard on `winner`
 - **Webapp (A4)**: `SecondChancePanel.tsx`, `respondToSecondChance()` in `auctions-client.ts`,
   `AuctionYou.second_chance`, `.cl-au-box--offer` in `auction.css`
+- **Admin (AD2)**: `lib/admin/marketplace-console.ts`, `app/(admin)/admin/marketplace/page.tsx`,
+  `.../escrows/page.tsx`, `.../auctions/page.tsx`, `.../auctions/[id]/page.tsx`, plus the
+  `marketplace` category + deep links in `lib/admin/audit.ts`, three category labels in
+  `AlertsBoard.tsx`, and the sidebar entry. **English-only, like the whole admin panel — 0 i18n keys.**
 - **i18n**: the `marketplace` namespace, 144 keys × 22 locales, plus 15 P1 keys in `createLottery`/`nav`,
   plus P2's 20 (`productPrize`, `lotteryCard.productPrize`, one `buyTicket.recipient.reason`),
   plus A4's 10 (`auctions.secondChance.*`, no ICU plurals)
@@ -774,6 +781,125 @@ mutant marker, both real bodies intact, and every marketplace table back to **0 
   column-grant recipe, full E2E — **and A6 is what flips `auctions_enabled`.**
 
 
+## 3i. ✅ AD2 — the operator's screens (the marketplace control room)
+
+One migration (`20260823100000`, applied by hand), one data layer, four pages, and the wiring that
+puts a marketplace verdict back into the audit log where it belongs.
+
+**What exists now.** `/admin/marketplace` (the control room), `/admin/marketplace/escrows` (every pot
+and the clock on it), `/admin/marketplace/auctions` + `/[id]` (the console, and the page that resolves
+a stuck capture), plus `escrow_wallet_accounting()` — the first thing on this platform that can say
+**whose money is in an escrow wallet**.
+
+### 🎯 The gap AD2 closed, stated plainly
+
+Every phase from M3 onward added operator-visible state and no operator screen. By the close of A4 an
+operator could see exactly one marketplace surface — the dispute queue — while the platform was
+holding strangers' money in two wallets, running delivery deadlines, and capable of parking an auction
+payment in a state **nothing retries by design**. Three things had no screen anywhere:
+
+1. **Whose money is in `TSnTrEx…` / `TX4ewc…`.** `/admin/finance` showed a chain balance and nothing
+   else. A wallet holding 400 TRX of sellers' proceeds looked exactly like 400 TRX of profit.
+2. **Escrows and their deadlines.** Every state resolves on a clock except a dispute, which stops it
+   deliberately — so "money that has stopped moving" was a question with no answer.
+3. 🩸 **A capture whose outcome came back UNKNOWN.** A4 keeps its claim on purpose (re-sending a
+   transfer that may have landed is how one auction charges two people), so the sweeper refuses to
+   retry and **nothing moves until a person looks** — and there was nowhere to look. `capture_error`,
+   `capture_attempts` and the transaction hash existed only in the database.
+
+### The decisions worth knowing
+
+- 🩸 **The split is computed as `funded − provably paid out`, NOT as "legs booked and unpaid".** This
+  is `game_wallet_accounting()`'s own scar, borrowed rather than re-learned: its first version counted
+  tournament money only once it had been booked OUT as a prize, so between a buy-in confirming and the
+  tournament settling the players' stakes read as the platform's — and with auto-sweep on, an 8×10 TRX
+  field would have been swept to cold storage before a prize was paid. The escrow equivalent is an
+  escrow sitting at `held` while its fulfilment runs: **nothing has been booked out of it and its whole
+  amount is a stranger's.** Subtracting from `funded` counts it correctly by construction.
+- 🎯 **"Provably paid" means a `transactions` row at `completed`.** NULL, `pending`, `confirming` and
+  `failed` are all still owed. Treating "confirming" as gone is how a wallet reports money it still
+  holds.
+- 🎯 **The platform's share is deliberately UNDER-counted, and the users' share is the RESIDUAL.** A
+  `refunding` escrow's commission is never claimed, because that pot goes back to its buyers. And the
+  user side is `owed_total − platform_owed` rather than its own sum: two independent sums are free to
+  disagree with the total, and the way they would disagree is by leaving coin unattributed — which on
+  this screen reads as the platform's. A residual cannot do that. **Any error lands on the users'
+  side, which is the only safe direction for a number a sweep might one day read.**
+- ⚠️ **AD2 does NOT make the escrow wallets sweepable, and that is the point.** They stay out of
+  `SWEEP_ROLES`. §2.5 named computing the platform's share as the *precondition* for a sweep, not the
+  permission — moving coin out of a wallet holding customer money is its own money path and deserves
+  its own phase, its own probe and Ramin's sign-off, exactly as the game wallet's sweep got one.
+- 🩸 **The auction detail page is READ-ONLY on purpose.** The obvious next button is "retry the
+  capture", and it is exactly the button that must not exist: the reason the sweeper refuses to retry
+  is that the transfer *may* have landed, and a button knows no more than the sweeper does. The page
+  hands over the hash and stops.
+- 🎯 **The reserve's VALUE still never leaves the server** — even here. `getAuctionDetail` computes
+  met/unmet server-side; an admin screen is not a reason to start carrying the number in a payload.
+  The bidders' authorised maxima *are* served here, because resolving a settlement needs them and this
+  is the one surface where that is true.
+- 🩸 **A missing wallet renders as a GAP, never as zeroes.** `getGameWallets` paid for that after the
+  mainnet cutover left the game escrow on testnet: the section vanished, and the screen telling
+  operators to "generate one in Settings" pointed at a button that was not on the page. Balance and
+  headroom stay `null` when unknown, because on a money screen "unknown" and "nothing" must not look
+  alike.
+- **A deadline belongs to the ROW, not to the settings.** Each was stamped when its state was entered,
+  so changing `ship_days` now cannot retroactively make a parcel late — or give a late one more time.
+
+### 🩸 What reading the existing admin found
+
+- **A marketplace verdict had no home in the audit log.** `marketplace.rule_dispute` has audited under
+  resource `dispute` since M4, and `categoryOf()` mapped it to `other` with `targetHref` returning
+  `null`. So the one marketplace action that **moves real funds** was filed under a chip nobody clicks,
+  with no link to what it ruled on. It now has its own `marketplace` category, its own filter chip and
+  a deep link — and `escrow`/`auction` are listed alongside for the day something audits under them.
+- **Three alert categories rendered as raw keys.** `escrow`, `shipping` and `marketplace` were absent
+  from `AlertsBoard`'s label map, so an alert read `escrow` where every other row read `Payouts` —
+  which looks like a bug in the alert rather than a fact about the escrow.
+- **The sidebar's M4 comment was right and had expired.** It said one entry was enough because "a menu
+  of empty pages is not a section". True when arbitration was the only actionable surface; A4 gave this
+  section escrowed pots, live auctions and captures needing a human, so Marketplace moved out of
+  Communication and up beside Games as its own control room.
+
+### 🔬 How it was verified
+
+The migration's own proof block can only run on an **empty** database, so it proves the function
+parses, returns `res_`-prefixed OUT columns, sums to itself and is revoked from the browser — **not
+that the arithmetic is right.** A separate probe did that, on production inside `BEGIN … ROLLBACK`,
+with five escrows each chosen to exercise one clause:
+
+| | | expected | got |
+|---|---|---|---|
+| A | lottery · `held` · nothing paid | the WHOLE pot owed | 47.0 owed, 4.7 platform / 42.3 user ✅ |
+| B | auction · `releasing` · seller leg **completed** | only the fee still owed | counted at 74.7 paid out ✅ |
+| C | auction · `refunding` · nothing paid | owed in full, **0 to the platform** | ✅ |
+| D | lottery · `released` (closed) | contributes nothing | ✅ |
+| E | lottery · `funding`, `funded_at` NULL | contributes nothing | ✅ |
+
+Auction arm: 144.0 funded − 74.7 paid = **69.3 owed**, split **8.3 platform / 61.0 user** — and 61.0
+is exactly C's whole pot, two independent facts agreeing. **Controls carried**: `tron_nile` returns
+zeroes (the network filter can EXCLUDE) and the lottery arm does not return the auction total (the
+`source_kind` filter discriminates) — without them every assertion would pass on a function that
+returned zeroes.
+
+**Mutation-tested.** Dropping the status filter so a `refunding` escrow's commission counts as the
+platform's — the dangerous direction, claiming buyers' refund money as profit — was killed by exactly
+assertion **2e** (`platform-owed = 14400000 — expected 8300000`), and by no other. The real function
+was verified intact afterwards and the database left at 0 rows.
+
+The fixture also found a schema assertion doing its job: `auctions_sold_has_winner` refused a `sold`
+auction with no winner, which is A1 enforcing exactly what it exists to enforce.
+
+### ⏳ What AD2 leaves
+
+- **The escrow-wallet SWEEP.** The split is now computable; spending it is not built and should not be
+  bolted on. Its own phase.
+- **A product-lottery panel in `/admin/lotteries/[id]`**, where the cash money panel does not apply.
+- **The category manager**, and per-seller reputation surfacing.
+- 🩸 **No admin ACTION was added at all** — AD2 is entirely read-only. Every marketplace write still
+  goes through M4's arbitration path with its `requireCapability` + approval queue. That is deliberate:
+  a screen that only reads cannot make a settlement worse, and it was the missing half.
+
+
 ## 3b. ✅ Everything P1 + P1b shipped, in one list
 
 So a later phase can tell what exists without reading five commits.
@@ -809,11 +935,12 @@ M2's `ProductFields`/`ShippingCoverage`/`ProductGallery` · `GET /api/marketplac
 
 Listed apart so P2 does not absorb them by accident.
 
-- **AD2** — the §2.5 admin surface: both escrow wallets in `/admin/finance` with the platform-owed /
-  user-owed split, and per-wallet sweep management. ⚠️ They are absent from `SWEEP_ROLES` and **must
-  stay absent** until the sweep can compute the platform's share — a sweep that could move user-owed
-  coin is the one thing §2.5 forbids. Also: a product-lottery panel in `/admin/lotteries/[id]`, where
-  the money panel does not apply, and an escrow/fulfilment monitor.
+- ✅ **AD2 — DONE.** The control room, the escrow/fulfilment monitor and the auction console all
+  shipped, and `escrow_wallet_accounting()` computes the §2.5 platform-owed / user-owed split. ⚠️ The
+  wallets are **still absent from `SWEEP_ROLES` and must stay absent**: §2.5 named computing the
+  platform's share as the precondition for a sweep, not the permission to run one. Building that sweep
+  is its own phase. Still owed here: a product-lottery panel in `/admin/lotteries/[id]`, where the cash
+  money panel does not apply, and the category manager. See §3i.
 - **P4** — the announcement, and Ramin's own E2E.
 - **A5–A6** — eBay parity, and the hardening pass that opens the switch. A1–A4 are done: the engine,
   the bidding surface, the listings and the money leg all ship dark.
@@ -879,6 +1006,7 @@ Each of these cost an apply, a build or a deploy. They are listed because P1 wil
 | 🆕 **A UI change needs the WHOLE surface read back, not the bit you edited** | P2 suppressed the gold prize-pool block and reported it as the fix. There were FOUR money-shaped sections; the detail page had its own type badge, its own countdown label, a PRIZE DISTRIBUTION table saying "0.00 TRX" and a POOL SPLIT row saying "0%". All passed tsc, eslint, `next build`, 1226 tests and the SQL proof. |
 | 🆕 **.NET dll markers need TWO different `strings` invocations** | SQL/user literals are UTF-16 in the `#US` heap (`strings -el`); CLASS names are UTF-8 in `#Strings` (plain `strings`). Carry a pre-existing symbol that must be >0 in BOTH dlls — it exposed two wrong probes in one session. |
 | 🆕 **`RAISE EXCEPTION 'literal'::text` is a SYNTAX ERROR** | A RAISE format is a literal, not an expression, so the `::text` that the array-concat trap demands goes on the *interpolated argument* only. A4's first apply died on it and rolled back whole — which also proves plpgsql parses **every** branch of a DO block at creation, including the ones that never run. |
+| 🆕 **A wallet's BALANCE is not a number you may present on its own** | An escrow wallet holds sellers' proceeds and buyers' refunds; showing the total with no split is the exact shape of an accidental sweep. And the split must be computed as `funded − provably paid out`, never as "legs booked and unpaid" — an escrow at `held` has booked nothing out and its whole amount is a stranger's. `game_wallet_accounting()` learned this the expensive way and its body still carries the comment. |
 | 🆕 **A shared payout path can hardcode the thing that is about to stop being shared** | `SendLegAsync` read `role = 'lottery_escrow_wallet'` and took its currency from a `lotteries` join. Correct for every escrow that had ever existed; both silently wrong the moment an auction funded one — the first would have paid a seller out of the **other** product line's wallet, the second inserts NULL because `transactions.currency` is nullable. `tsc`, the build, 1228 tests and the SQL proof were all green. Only reading the path the NEW data travels finds these. |
 | 🆕 **`webapp/scripts/deploy-web.sh` is tracked at mode 100644** | Every `git archive` extract lands it non-executable → `Permission denied`. Run `bash ./scripts/deploy-web.sh`. |
 | 🆕 **A heredoc inside a heredoc over ssh yields NO output** | And if the script created rows first, they survive. A probe's teardown must not depend on the plumbing that created the fixture. Ship the script as a file, `tr -d '
@@ -930,8 +1058,8 @@ forfeit — shipped as P1b (`5896618`) and was watched firing on the box (`2064c
   whereas a bidder's wallet was made to keep a fee buffer back by `claim_auction_bid`. So an auction
   escrow's `amount_sun` is the hammer price **exactly**, which is still "what the wallet receives".
   See §3h.
-- **AD2** — the remaining five admin toolbars, and the §2.5 escrow-wallet surface in `/admin/finance`
-  (platform-owed / user-owed split, sweep management).
+- ✅ **AD2 — DONE.** Control room, escrow monitor, auction console, and the §2.5 wallet split. The
+  SWEEP is deliberately NOT built — see §3i.
 - **A5–A6** — eBay parity and the hardening pass, then the switch.
 
 ### Not caused by this initiative, still true

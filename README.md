@@ -440,6 +440,13 @@ own format, since one chain's rule says nothing about another's.
   connection state; a match
   inspector showing the position, the transcript and the money; the disputed‑match queue with its
   verdicts; the escrow ledger and settlement audit; and usage metrics
+- **Marketplace** — the control room for the product line that holds other people's money: both
+  escrow wallets with **whose** money is in them (sellers awaiting payout and buyers awaiting refunds,
+  separated from the platform's own commission — a wallet balance shown on its own is how a pot of
+  customer funds gets mistaken for profit), the settlement audit run live, every escrow with the clock
+  running on its delivery, and the auction console. Read‑only by design: the one screen that could
+  offer to re‑send a stalled payment deliberately does not, because a payment whose outcome could not
+  be read might still have landed, and a button knows no more about that than the machine did
 - **Fee splits** — one console for every cut the platform takes: lottery, product lottery, auction
   commission, match rake and tournament fees. Its own capability, separate from treasury settings —
   moving funds to cold storage and changing what creators earn are different powers.
@@ -1641,9 +1648,12 @@ from circling. A sale that nobody takes returns the item to its seller, unsold a
 
 **What a member can do today**: file a product‑prize lottery from the create wizard, and have anyone
 who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
-it draw into escrow with the delivery clock running. **What is still owed**: eBay‑style extras
-(buy‑it‑now, seller ratings, questions), the remaining operator tooling for deliveries, and the
-escrow‑wallet view in `/admin/finance`. **The auction surface ships switched off** — not because
+it draw into escrow with the delivery clock running. Operators can see all of it: what each escrow wallet
+owes and to whom, every delivery and the clock on it, and any payment parked waiting on a person.
+**What is still owed**: eBay‑style extras (buy‑it‑now, seller ratings, questions), and sweeping the
+platform's own commission out of the escrow wallets — the split it would need is now computed, but
+moving coin out of a wallet holding customer money is its own job and has deliberately not been built
+on the strength of a number being available. **The auction surface ships switched off** — not because
 anything is missing now, but because a money path nobody has yet run against a real wallet should not
 be opened to strangers on the strength of a passing test.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
