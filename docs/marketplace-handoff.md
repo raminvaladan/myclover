@@ -1578,6 +1578,47 @@ column_grants=0`.
 grants on all of them. **A count of 0 on a table that is not there is an audit looking at a wall.** The
 migration now asserts every audited table exists before counting anything.
 
+### 🩸🩸 What the DEPLOY probe found — the dark-route leak A5 believed it had closed
+
+A5 fixed one half of this and its commit message says so. **The other half was still open, and A6's
+post-deploy probe walked straight into it.** A nullable *property* does not make the *parameter*
+optional: with **no body at all**, model binding answered `"The body field is required."` as a **400 —
+before a line of the action ran, and so before the switch was ever consulted.**
+
+Measured on the deployed surface with an empty body, and it was the **controls** that made it legible:
+
+```
+bid · second-chance · questions · answer · saved-searches · create ....... 400   ← leaking
+buy-now · retract · dismiss   (these three take no body at all) .......... 404   ← correct
+```
+
+Six leaking against three correct. The 400s **on their own would have read as ordinary validation**;
+only the three routes that take no body showed that the surface was answering two different things.
+
+Every `[FromBody]` parameter on the controller is nullable now, so binding always succeeds and the
+switch always decides — all nine answer 404. 🩸 **`RespondToSecondChanceAsync` takes `bool?` rather
+than defaulting to `false`**: silently reading a missing answer as "no, I decline" would throw away
+somebody's claim on an item because a request lost its body, so it is refused after the switch has
+spoken rather than defaulted before it.
+
+⚠️ **What is NOT fixed, and why it is not a leak — settled with a control rather than argued.**
+Deliberately malformed JSON (`not-json-at-all`, a wrong type, an unmapped property) still answers 400
+on these routes. It is tempting to call that the same bug. It is not, because **every JSON-bodied route
+on this API answers exactly the same way**:
+
+```
+POST /auth/login        (open, public)  + garbage ....... 400
+POST /auth/forgot-password (open)       + garbage ....... 400
+POST /auctions/…/bid    (DARK)          + garbage ....... 400   ← identical to the open ones
+POST /api/v1/<absent route>             + garbage ....... 401
+```
+
+So a 400 there separates "a route that parses JSON" from "no route" — it does **not** separate a dark
+auction route from an open lottery one, which is the only distinction the switch exists to hide. And
+the existence of these endpoints was never secret: `/auction/[id]` is a deployed public page whose own
+client bundle names them. The switch protects the auction **data**, not the fact that auctions are
+being built.
+
 ### ④ The E2E — Ramin's, and it is unchanged
 
 Not done, not doable here: §3l.4 is explicit that it must happen **on the surface, not through SQL**,
