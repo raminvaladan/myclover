@@ -66,7 +66,15 @@ of which 429'd. Fixed. §3m.
 | **A5 — eBay parity** | ✅ built, deployed, probed | `0e4d733` + `eee78b0` |
 | **A6 — hardening (storms, buckets, grant audit)** | ✅ built, deployed, probed — **switch NOT flipped** | `HEAD` |
 | — open `auctions_enabled` | ⏸ **blocked on one real mainnet capture by a human** | — |
-| P3–P4 | not started | — |
+| **P3 — Draw + resolution** | ✅ **ABSORBED INTO P1 + P1b** — shipped and deployed, see below | `8e82416` |
+| P4 — Polish + open (announcement, E2E, the flip) | not started | — |
+
+⚠️ **P3 is not a phase anybody still has to build, and the plan's row for it is stale.** The plan
+scoped P3 as "Draw + resolution" (size L), but **P1 built all of it** rather than leaving it: the draw
+fork is `DrawService.FundProductEscrowAsync`, the scheduler already seals `product_prize`, and all five
+resolution legs (release, compensation, postage, refund, fund) live in `MarketplaceEscrowService`.
+Verified in code 2026-08-25, not inferred from either document — the two disagreed, and the code settled
+it. **What is genuinely left of the lottery half is P4: the announcement, the E2E, and the flip.**
 
 The box (`54.37.99.20`) is at the same code, 8/8 pm2 processes online, `https://myclover.win` → 200,
 worker showing zero `tick failed`.
