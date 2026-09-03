@@ -28,7 +28,11 @@ const umamiOrigin = originOf(process.env.NEXT_PUBLIC_UMAMI_SRC) ?? "https://stat
 
 const directive = (...parts: (string | null)[]) => parts.filter(Boolean).join(" ");
 
-// Report-Only for now; the plan to enforce is in docs/security-phases-post-p0.md.
+// ENFORCING as of 2026-09-03 (was Report-Only). Row 5 of the hoshdar.ir assessment
+// counts a report-only policy as no policy at all, which is fair: it reports and
+// blocks nothing. Enforced, the directives that actually earn their keep here are
+// connect-src and form-action — on a platform that moves money, they are what stops
+// an injected script from posting a session or a withdrawal form to an attacker origin.
 // Three choices here are load-bearing and should not be "tightened" without doing
 // the work they stand for:
 //   script-src 'unsafe-inline' — Next inlines its hydration bootstrap, and the
@@ -37,18 +41,23 @@ const directive = (...parts: (string | null)[]) => parts.filter(Boolean).join(" 
 //     needs a per-request nonce from proxy.ts, which forces every page dynamic.
 //   style-src 'unsafe-inline' — the UI styles through React style={{…}} attrs
 //     throughout, which CSP counts as inline styles.
-//   'unsafe-eval' is deliberately ABSENT even though we know it will report:
-//     lottie-web compiles Lottie expressions with eval() (its
-//     build/player/lottie.js:14422) and 11 files under public/lottie use them.
-//     Whether to allow eval or re-export those 11 and drop to the light build is
-//     the open question to settle before enforcing — not something to bake in now.
+//   'unsafe-eval' — PRESENT, and only because enforcing forced the question the
+//     Report-Only era could leave open. lottie-web compiles Lottie expressions with
+//     new Function() (build/player/lottie.js:14422). A count of public/lottie on
+//     2026-09-03 says 11 of 109 files carry expressions, clover_404.json among them,
+//     so enforcing without eval would have broken visible motion on the 404 page
+//     itself. Enforced-with-eval still blocks every foreign script origin, every
+//     foreign connect-src (the exfiltration path that matters on a money platform),
+//     form-action hijacking and base-uri injection — none of which Report-Only
+//     blocked at all. Dropping eval is still the goal and still costs the same work:
+//     re-export those 11 without expressions, then switch to the lottie_light build.
 const contentSecurityPolicy = [
   `default-src 'self'`,
   `base-uri 'self'`,
   `object-src 'none'`,
   `frame-ancestors 'none'`,
   `form-action 'self'`,
-  directive(`script-src 'self' 'unsafe-inline'`, umamiOrigin),
+  directive(`script-src 'self' 'unsafe-inline' 'unsafe-eval'`, umamiOrigin),
   `style-src 'self' 'unsafe-inline'`,
   `font-src 'self' data:`,
   directive(`img-src 'self' data: blob:`, supabaseOrigin),
@@ -59,13 +68,15 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const securityHeaders = [
-  { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicy },
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
-  // Strict-Transport-Security is deliberately NOT set here: Cloudflare owns HSTS
-  // for myclover.win. One owner, so the two can never disagree.
+  // Strict-Transport-Security is NOT set here — nginx sets it (conf.d/security-headers.conf).
+  // This used to read "Cloudflare owns HSTS for myclover.win". It did not: a live check of
+  // https://myclover.win on 2026-09-03 came back with no Strict-Transport-Security header
+  // at all, so the header nobody set was the header nobody owned. The origin owns it now.
 ];
 
 const nextConfig: NextConfig = {

@@ -1323,7 +1323,7 @@ lottery-app/
 ## Getting started
 
 ### Prerequisites
-- **Node.js 20+** (developed on 22 LTS; not pinned in-repo)
+- **Node.js 20+** (production runs 24 LTS as of 2026-09-03; not pinned in-repo)
 - **.NET 10 SDK**
 - **Go 1.26.5+** (wallet service) — `go.mod` pins `toolchain go1.26.5`, which closes three Go
   standard‑library vulnerabilities the service actually calls. With the default `GOTOOLCHAIN=auto`
@@ -1483,9 +1483,17 @@ can be — in the code that projects the row.
 - The web tier loads **no third‑party scripts** — everything it executes is served from its own
   origin — and sets its security response headers from `webapp/next.config.ts`, so they are
   versioned with the app rather than living only on the server. `X-Frame-Options`,
-  `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` are enforced; the Content
-  Security Policy is currently **`Report-Only`** and is therefore not yet a control. HSTS is owned
-  by Cloudflare, not the origin.
+  `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` are enforced, and the
+  Content Security Policy is **enforcing** as of 2026-09-03 (it spent a long time as
+  `Report-Only`, which reports and blocks nothing). Be precise about what it buys: the policy
+  still carries `'unsafe-inline'` and `'unsafe-eval'` — Next inlines its hydration bootstrap, and
+  11 of the 109 Lottie files under `public/lottie` compile expressions through `new Function()` —
+  so it is not a complete XSS defence. What it does enforce is origin discipline: `connect-src`,
+  `form-action`, `base-uri`, `object-src` and `default-src` all pin to `'self'` plus the two
+  first-party subdomains, which is what stops an injected script from shipping a session or a
+  withdrawal form to somebody else's host. **HSTS is set by the origin's nginx**, not Cloudflare
+  — the code used to claim Cloudflare owned it, and a live check of the response headers found
+  no `Strict-Transport-Security` at all, so in practice nobody did.
 
 ---
 
