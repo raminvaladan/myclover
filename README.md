@@ -1186,6 +1186,11 @@ The plan, the phases and what is left are in
 | Database | `supabase/` | Supabase stack (Postgres 17, Auth, RLS, Storage, Realtime) — **self‑hosted via Docker in production** | — |
 
 - **Auth** — Supabase Auth issues JWTs; the API verifies them via Supabase OIDC/JWKS discovery.
+  That discovery fetch goes to `https://db.myclover.win`, which the box resolves to **itself** and
+  answers with a Cloudflare *Origin CA* certificate — so the box's **system trust store** must hold
+  the Cloudflare origin roots (`/usr/local/share/ca-certificates/cloudflare-origin-*.crt`). Node is
+  covered separately by `NODE_EXTRA_CA_CERTS`; .NET is not, and without the system roots every
+  authenticated API call answers `401` with an empty body while anonymous routes keep working.
 - **Money** — the Go wallet service is the only component holding private keys; the API reaches it
   over an internal key, and on‑chain balances are the source of truth.
 - **Realtime** — two independent channels, one per tier. Supabase Realtime carries row changes
