@@ -14,7 +14,6 @@ import { detectTimeZone, listTimeZones, zonedInputToUtcIso, zoneLabel } from '@/
 import ProductFields, {
   EMPTY_PRODUCT_FORM, toProductDraft, type ProductFormState, type ProductCategoryOption,
 } from '@/components/marketplace/ProductFields'
-import ShippingCoverage from '@/components/marketplace/ShippingCoverage'
 import ProductGallery from '@/components/marketplace/ProductGallery'
 import type { ProductImage } from '@/lib/marketplace/products'
 import DateTimePicker from './DateTimePicker'
@@ -69,6 +68,17 @@ export default function CreateLotteryPage() {
   const [productImages, setProductImages] = useState<ProductImage[]>([])
   const [showProductErrors, setShowProductErrors] = useState(false)
   const isProduct = lotteryType === 'product_prize'
+
+  // One category, asked once. Step 1's category (which /browse page the lottery sits on) comes from
+  // the same `lottery_categories` list the product form would offer, so when step 1 has an answer
+  // it IS the product's category: it is folded in here and the second box is hidden. Left blank on
+  // step 1, the product form shows its own required field instead. Derived, not synced by an
+  // effect: this is the form that is rendered, validated and sent, so there is one source of truth
+  // and no render where the two disagree.
+  const productDraftForm = useMemo<ProductFormState>(
+    () => (categoryId ? { ...productForm, categoryId } : productForm),
+    [productForm, categoryId],
+  )
   const [ticketPrice, setTicketPrice] = useState('')
   const [maxTickets, setMaxTickets] = useState('')
   const [targetAmount, setTargetAmount] = useState('')
@@ -311,7 +321,7 @@ export default function CreateLotteryPage() {
     if (!isProduct && !monotonicOk) { setError(t('errors.percentMonotonic')); return }
     // The product's own fields, checked by the SAME function the API validates with, so the message
     // a seller sees here is the message they would have got from the server.
-    if (isProduct && toProductDraft(productForm) === null) {
+    if (isProduct && toProductDraft(productDraftForm) === null) {
       setShowProductErrors(true); setError(t('errors.productIncomplete')); return
     }
     if (isProduct && !productForm.shipsWorldwide && productForm.shipsTo.length === 0) {
@@ -348,7 +358,7 @@ export default function CreateLotteryPage() {
       // written (a validation error on the lottery half, a dropped connection) retries against the
       // same product instead of leaving a fresh orphan in the seller's list on every attempt.
       if (isProduct) {
-        const draft = toProductDraft(productForm)!
+        const draft = toProductDraft(productDraftForm)!
         const saved = productId
           ? await productApi('PATCH', `/api/products/${productId}`, draft)
           : await productApi('POST', '/api/products', draft)
@@ -588,20 +598,19 @@ export default function CreateLotteryPage() {
                   <span className="cl-product-badge">{t('step2.productSection')}</span>
                   <p className="cl-hint" style={{ margin: 0 }}>{t('step2.productSectionHint')}</p>
                 </div>
+                {/* ProductFields draws the shipping coverage itself — a second <ShippingCoverage>
+                    here asked "where can you ship it?" twice on one screen, bound to the same state,
+                    so ticking a country in one list ticked it in the other. One question, once.
+                    Category: hidden when step 1 already answered it (the effect above copies that
+                    answer in); shown when step 1 was left blank, because a product must have one. */}
                 <ProductFields
-                  form={productForm}
+                  form={productDraftForm}
                   onChange={(patch) => setProductForm(prev => ({ ...prev, ...patch }))}
                   categories={categories as ProductCategoryOption[]}
                   symbol={token || chains.find(c => c.code === network)?.native_symbol || ''}
                   disabled={loading}
                   showErrors={showProductErrors}
-                />
-                <ShippingCoverage
-                  shipsWorldwide={productForm.shipsWorldwide}
-                  shipsTo={productForm.shipsTo}
-                  onChange={(next) => setProductForm(prev => ({ ...prev, ...next }))}
-                  disabled={loading}
-                  showError={showProductErrors}
+                  hideCategory={!!categoryId}
                 />
               </div>
             )}

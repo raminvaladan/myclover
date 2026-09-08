@@ -1623,7 +1623,11 @@ gifted into a country the seller cannot post to — the one route into this fail
 favour. The page and the recipient search are advance warnings, so nobody meets the rule at a payment
 step. Coverage is stated once as a rule, not copied: *ships worldwide* overrides the country list
 rather than being merged with it, and the list is deliberately kept when the switch is on, so anything
-reading the list alone would refuse every buyer of every worldwide item.
+reading the list alone would refuse every buyer of every worldwide item. The seller is asked it once,
+too: the shared product form draws the coverage picker itself, and both wizards used to draw a second
+one under it, bound to the same state — two identical country lists on one screen. The lottery wizard
+likewise asks the category on step 1 only; when it has an answer, the product half folds it in rather
+than asking again from the same list.
 
 Underneath all of that, the auction house has begun — with the money, because that is the part that
 has to be right before anything else is worth building. **On a platform with no internal balance,

@@ -86,12 +86,20 @@ export interface ProductCategoryOption {
 }
 
 export default function ProductFields({
-  form, onChange, categories, symbol, disabled, showErrors,
+  form, onChange, categories, symbol, disabled, showErrors, hideCategory,
 }: {
   form: ProductFormState
   onChange: (patch: Partial<ProductFormState>) => void
   /** M1's active categories, already localized. The parent fetches them; this only renders them. */
   categories: ProductCategoryOption[]
+  /**
+   * The parent has already asked for the category and is supplying `form.categoryId` itself. The
+   * lottery wizard asks it on step 1 (it decides the /browse page) from the SAME `lottery_categories`
+   * list this component would show, so drawing the box again on step 2 asked one question twice
+   * with two answers possible. The field is only hidden, never skipped: `toProductDraft` still
+   * requires a category, so a parent that hides it must fill it.
+   */
+  hideCategory?: boolean
   /** Native coin symbol of the settlement chain — the parent knows it, this must not guess. */
   symbol: string
   disabled?: boolean
@@ -136,22 +144,24 @@ export default function ProductFields({
         {descBad && <p style={errorStyle}>{t('errors.description')}</p>}
       </div>
 
-      <div>
-        <label style={labelStyle}>{t('product.categoryLabel')}</label>
-        {/* Listbox, never a native <select>: the OPEN option list is painted by the operating system
-            and reverts to OS grey the moment it opens. */}
-        <Listbox
-          label={t('product.categoryLabel')}
-          value={form.categoryId}
-          disabled={disabled}
-          onChange={(categoryId) => onChange({ categoryId })}
-          options={[
-            { value: '', label: t('product.categoryPlaceholder') },
-            ...categories.map((c) => ({ value: c.id, label: c.icon ? `${c.icon} ${c.name}` : c.name })),
-          ]}
-        />
-        {showErrors && !form.categoryId && <p style={errorStyle}>{t('errors.category')}</p>}
-      </div>
+      {!hideCategory && (
+        <div>
+          <label style={labelStyle}>{t('product.categoryLabel')}</label>
+          {/* Listbox, never a native <select>: the OPEN option list is painted by the operating system
+              and reverts to OS grey the moment it opens. */}
+          <Listbox
+            label={t('product.categoryLabel')}
+            value={form.categoryId}
+            disabled={disabled}
+            onChange={(categoryId) => onChange({ categoryId })}
+            options={[
+              { value: '', label: t('product.categoryPlaceholder') },
+              ...categories.map((c) => ({ value: c.id, label: c.icon ? `${c.icon} ${c.name}` : c.name })),
+            ]}
+          />
+          {showErrors && !form.categoryId && <p style={errorStyle}>{t('errors.category')}</p>}
+        </div>
+      )}
 
       <div>
         <label style={labelStyle}>{t('product.conditionLabel')}</label>

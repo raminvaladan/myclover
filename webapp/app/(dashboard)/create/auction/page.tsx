@@ -10,7 +10,6 @@ import Listbox from '@/components/ui/Listbox'
 import ProductFields, {
   EMPTY_PRODUCT_FORM, toProductDraft, type ProductFormState, type ProductCategoryOption,
 } from '@/components/marketplace/ProductFields'
-import ShippingCoverage from '@/components/marketplace/ShippingCoverage'
 import ProductGallery from '@/components/marketplace/ProductGallery'
 import type { ProductImage } from '@/lib/marketplace/products'
 import { coinLabel, parseCoinToSun } from '@/lib/marketplace/auctions'
@@ -180,6 +179,8 @@ export default function CreateAuctionPage() {
 
       {step === 1 && (
         <section className="cl-ca-card">
+          {/* ProductFields draws the shipping coverage itself; a second <ShippingCoverage> here
+              showed "where can you ship it?" twice on one screen, bound to the same state. */}
           <ProductFields
             form={form}
             onChange={(patch) => setForm((f) => ({ ...f, ...patch }))}
@@ -187,13 +188,6 @@ export default function CreateAuctionPage() {
             symbol="TRX"
             disabled={busy}
             showErrors={showErrors}
-          />
-          <ShippingCoverage
-            shipsWorldwide={form.shipsWorldwide}
-            shipsTo={form.shipsTo}
-            onChange={({ shipsWorldwide, shipsTo }) => setForm((f) => ({ ...f, shipsWorldwide, shipsTo }))}
-            disabled={busy}
-            showError={showErrors}
           />
           {error && <p className="cl-ca-error">{error}</p>}
           <button className="cl-ca-cta" onClick={() => void saveItem()} disabled={busy || !itemReady}>
