@@ -1711,9 +1711,13 @@ and forty simultaneous races between an instant purchase and a bid — left the 
 intact every time, with no deadlocks and nothing half‑written. **The auction surface is open as of
 2026‑09‑08** (`auctions_enabled` in `platform_settings.marketplace_settings`), switched on by the
 operator with no auction and no bid yet on the books, so that the first capture against a real wallet
-is run by a person rather than discovered by a stranger. A creator reaches it from the sidebar —
+is run by a person rather than discovered by a stranger. The first real listing went up the same day.
+A creator reaches it from the sidebar —
 **Create Auction** sits under Create Lottery and **My auctions** above Support — and the admin's three
-rooms (auctions, escrows, disputes) are listed under **Marketplace** in the admin sidebar. Turning the
+rooms (auctions, escrows, disputes) are listed under **Marketplace** in the admin sidebar. *My auctions*
+opens with the seller's own listings — what the public sees under their name, so scheduled and live
+ones; an ended listing leaves that list when it stops taking bids, and a seller's history of sold and
+unsold items is a reader that does not exist yet — then the saved searches and the watchlist. Turning the
 switch off again hides the pages but does not stop the sweeper or the settlement: once somebody has
 bid, closing that auction and collecting that payment are obligations, not features.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,

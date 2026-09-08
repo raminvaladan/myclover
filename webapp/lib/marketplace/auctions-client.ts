@@ -282,6 +282,31 @@ export async function listWatchlist(): Promise<AuctionPage> {
   }
 }
 
+/**
+ * The viewer's OWN listings — what makes `/my-auctions` answer "did my auction go up?".
+ *
+ * Read through the same public list endpoint with its A5 `seller=` filter, by username, for the
+ * reason that filter exists at all: the `auctions_enabled` switch lives inside that one query, and a
+ * second "my listings" reader would have had to restate it. The consequence is honest and stated in
+ * the UI: this is what the PUBLIC sees under that name — `scheduled` and `live` — so a listing that
+ * has ended leaves this list the moment it stops taking bids. The seller's history of ended and sold
+ * items is a different reader with a different switch question, and is not this one.
+ *
+ * Newest first, not ending-soonest: a seller who just pressed "List it" is looking for the one at
+ * the top.
+ */
+export async function listMyListings(username: string): Promise<AuctionPage> {
+  const empty: AuctionPage = { total: 0, page: 1, page_size: 24, items: [], now: '' }
+  if (!username.trim()) return empty
+  try {
+    const qs = new URLSearchParams({ seller: username.trim(), sort: 'newest', pageSize: '48' })
+    const res = await authed(`/api/v1/auctions?${qs}`)
+    return res.ok ? ((await res.json()) as AuctionPage) : empty
+  } catch {
+    return empty
+  }
+}
+
 export interface Affordability {
   available_sun: number
   hold_sun: number

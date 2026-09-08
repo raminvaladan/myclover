@@ -7,8 +7,9 @@ import { localePrefix } from '@/i18n/config'
 import PageLoader from '@/components/PageLoader'
 import { coinLabel, type AuctionCard } from '@/lib/marketplace/auctions'
 import {
-  deleteSavedSearch, listSavedSearches, listWatchlist, saveSearch, type SavedSearch,
+  deleteSavedSearch, listMyListings, listSavedSearches, listWatchlist, saveSearch, type SavedSearch,
 } from '@/lib/marketplace/auctions-client'
+import { createClient } from '@/lib/supabase/client'
 
 /**
  * MY CLOVER — `/my-auctions`: the things a bidder keeps. Marketplace A5.
@@ -46,6 +47,8 @@ export default function MyAuctionsPage() {
   const [loading, setLoading] = useState(true)
   const [searches, setSearches] = useState<SavedSearch[]>([])
   const [watching, setWatching] = useState<AuctionCard[]>([])
+  /** The viewer's own scheduled + live listings — the answer to "did my auction go up?". */
+  const [listings, setListings] = useState<AuctionCard[]>([])
   const [nowMs, setNowMs] = useState(0)
   const [busy, setBusy] = useState('')
   /**
@@ -61,7 +64,22 @@ export default function MyAuctionsPage() {
   const [label, setLabel] = useState('')
 
   const load = useCallback(async () => {
-    const [s, w] = await Promise.all([listSavedSearches(), listWatchlist()])
+    // The seller filter is by USERNAME (A5), so the viewer's own name is read first; a member with
+    // no username yet (mid-onboarding) simply has no listings section to fill, not an error.
+    const myUsername = async (): Promise<string> => {
+      try {
+        const supabase = createClient()
+        const { data: { user } } = await supabase.auth.getUser()
+        if (!user) return ''
+        const { data } = await supabase.from('users').select('username').eq('id', user.id).maybeSingle()
+        return typeof data?.username === 'string' ? data.username : ''
+      } catch { return '' }
+    }
+    const [s, w, l] = await Promise.all([
+      listSavedSearches(),
+      listWatchlist(),
+      myUsername().then(listMyListings),
+    ])
     if (typeof window !== 'undefined') {
       const sp = new URLSearchParams(window.location.search)
       // `save` is the flag; without it a bare visit to this page does not offer to save "everything".
@@ -77,6 +95,7 @@ export default function MyAuctionsPage() {
     }
     setSearches(s)
     setWatching(w.items)
+    setListings(l.items)
     // 🩸 The SERVER's clock, out of the list payload — never `Date.now()` in render. Every card on
     // this page then counts down from one instant, and `react-hooks/purity` has nothing to refuse.
     setNowMs(w.now ? new Date(w.now).getTime() : 0)
@@ -160,6 +179,20 @@ export default function MyAuctionsPage() {
         + {tn('createAuction')}
       </Link>
 
+      {/* ── your listings ──
+          First, above the searches: the seller who just pressed "List it" came here to find out
+          whether it went up, and a page that answered with "nothing saved yet" read as "no". What the
+          PUBLIC sees under your name — scheduled and live; an ended listing leaves this list when it
+          stops taking bids (see `listMyListings`). */}
+      <h2 style={H2}>{t('mine.listings')}</h2>
+      {listings.length === 0
+        ? <p style={EMPTY}>{t('mine.noListings')}</p>
+        : (
+          <ul style={{ listStyle: 'none', margin: '0 0 2rem', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {listings.map(renderCard)}
+          </ul>
+        )}
+
       {/* ── the search `/auctions` sent over, waiting to be named ──
           A card rather than a silent save: a bookmark with no name is a bookmark nobody can tell
           apart from the next one, and this is the only moment the member remembers what they were
@@ -203,7 +236,7 @@ export default function MyAuctionsPage() {
       )}
 
       {/* ── saved searches ── */}
-      <h2 style={H2}>{t('mine.searches')}</h2>
+      <h2 style={{ ...H2, marginTop: '2rem' }}>{t('mine.searches')}</h2>
       {searches.length === 0
         ? (
           <p style={EMPTY}>
@@ -252,41 +285,49 @@ export default function MyAuctionsPage() {
         ? <p style={EMPTY}>{t('mine.noWatching')}</p>
         : (
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {watching.map((a) => (
-              <li key={a.id}>
-                <a
-                  href={`${lp}/auction/${a.id}`}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 12, padding: 10,
-                    border: '1px solid var(--border)', borderRadius: 12, color: 'var(--text-primary)',
-                  }}
-                >
-                  {a.image
-                    // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={a.image} alt="" width={48} height={48} style={{ objectFit: 'cover', borderRadius: 8 }} />
-                    : <span style={{ width: 48, height: 48, borderRadius: 8, background: 'var(--bg-input)' }} />}
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, fontSize: 14 }}>{a.title}</span>
-                    {/* ONE price expression, the same one every other auction surface uses. */}
-                    <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {coinLabel(a.current_bid_sun ?? a.start_price_sun, locale)} TRX
-                      {a.buy_now_available && a.buy_now_price_sun !== null && (
-                        <> {' · '}{t('buyNow.card', { price: coinLabel(a.buy_now_price_sun, locale) })}</>
-                      )}
-                    </span>
-                  </span>
-                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    {nowMs > 0 && new Date(a.ends_at).getTime() > nowMs
-                      ? t('endsInShort', { time: shortLeft(new Date(a.ends_at).getTime() - nowMs, t) })
-                      : t('verdict.closing')}
-                  </span>
-                </a>
-              </li>
-            ))}
+            {watching.map(renderCard)}
           </ul>
         )}
     </div>
   )
+
+  /** One row, shared by "your listings" and the watchlist: same card, same price expression. */
+  function renderCard(a: AuctionCard) {
+    return (
+      <li key={a.id}>
+        <a
+          href={`${lp}/auction/${a.id}`}
+          style={{
+            display: 'flex', alignItems: 'center', gap: 12, padding: 10,
+            border: '1px solid var(--border)', borderRadius: 12, color: 'var(--text-primary)',
+          }}
+        >
+          {a.image
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={a.image} alt="" width={48} height={48} style={{ objectFit: 'cover', borderRadius: 8 }} />
+            : <span style={{ width: 48, height: 48, borderRadius: 8, background: 'var(--bg-input)' }} />}
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: 'block', fontWeight: 600, fontSize: 14 }}>{a.title}</span>
+            {/* ONE price expression, the same one every other auction surface uses. */}
+            <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)' }}>
+              {coinLabel(a.current_bid_sun ?? a.start_price_sun, locale)} TRX
+              {' · '}{t('bidCount', { count: a.bid_count })}
+              {a.buy_now_available && a.buy_now_price_sun !== null && (
+                <> {' · '}{t('buyNow.card', { price: coinLabel(a.buy_now_price_sun, locale) })}</>
+              )}
+            </span>
+          </span>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+            {a.status === 'scheduled'
+              ? t('startsSoon')
+              : nowMs > 0 && new Date(a.ends_at).getTime() > nowMs
+                ? t('endsInShort', { time: shortLeft(new Date(a.ends_at).getTime() - nowMs, t) })
+                : t('verdict.closing')}
+          </span>
+        </a>
+      </li>
+    )
+  }
 }
 
 const H2: React.CSSProperties = {
