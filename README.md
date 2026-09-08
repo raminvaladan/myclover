@@ -1191,6 +1191,8 @@ The plan, the phases and what is left are in
   the Cloudflare origin roots (`/usr/local/share/ca-certificates/cloudflare-origin-*.crt`). Node is
   covered separately by `NODE_EXTRA_CA_CERTS`; .NET is not, and without the system roots every
   authenticated API call answers `401` with an empty body while anonymous routes keep working.
+  Token failures are logged at *Information* under `Microsoft.AspNetCore.Authentication` (set in
+  `appsettings.json`), so a rejected token now leaves an `IDX…` line in the API log instead of nothing.
 - **Money** — the Go wallet service is the only component holding private keys; the API reaches it
   over an internal key, and on‑chain balances are the source of truth.
 - **Realtime** — two independent channels, one per tier. Supabase Realtime carries row changes
