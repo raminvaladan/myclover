@@ -130,7 +130,8 @@
     "games": "ゲーム",
     "tournaments": "トーナメント",
     "fulfilments": "配送",
-    "myAuctions": "マイオークション"
+    "myAuctions": "マイオークション",
+    "createAuction": "オークションを作成"
   },
   "header": {
     "getPremium": "Pro を取得",

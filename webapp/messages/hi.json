@@ -130,7 +130,8 @@
     "games": "गेम्स",
     "tournaments": "टूर्नामेंट",
     "fulfilments": "डिलीवरी",
-    "myAuctions": "मेरी नीलामियाँ"
+    "myAuctions": "मेरी नीलामियाँ",
+    "createAuction": "नीलामी बनाएँ"
   },
   "header": {
     "getPremium": "Pro पाएं",

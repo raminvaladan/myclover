@@ -130,7 +130,8 @@
     "games": "الألعاب",
     "tournaments": "البطولات",
     "fulfilments": "عمليات التسليم",
-    "myAuctions": "مزاداتي"
+    "myAuctions": "مزاداتي",
+    "createAuction": "إنشاء مزاد"
   },
   "header": {
     "getPremium": "احصل على برو",

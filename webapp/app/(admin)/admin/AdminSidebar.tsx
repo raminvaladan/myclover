@@ -58,6 +58,14 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     // pages is not a section") was right when the only actionable surface was arbitration; A4 gave
     // this section escrowed pots, live auctions and captures that need a human, so it is a section now.
     { label: 'Marketplace', icon: I.shield, href: '/admin/marketplace', cap: 'marketplace.view' },
+    // The three rooms under the control room, spelled out. "One entry, the page links to the rest"
+    // was the AD2 rule, and the operator who owns the platform could not find the auction tools
+    // behind it — the links sit at the foot of a page that opens on wallet accounting. A section
+    // whose sub-pages only the author can find is dark to everyone else; Finance lists its four rows
+    // for the same reason. Same capability as the parent: these are views of the same money.
+    { label: '· Auctions', icon: I.list, href: '/admin/marketplace/auctions', cap: 'marketplace.view' },
+    { label: '· Escrows', icon: I.dollar, href: '/admin/marketplace/escrows', cap: 'marketplace.view' },
+    { label: '· Disputes', icon: I.chat, href: '/admin/marketplace/disputes', cap: 'marketplace.view' },
   ] },
   { title: 'Communication', items: [
     { label: 'Support', icon: I.lifebuoy, href: '/admin/support', cap: 'support.view' },

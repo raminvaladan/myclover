@@ -130,7 +130,8 @@
     "games": "Jeux",
     "tournaments": "Tournois",
     "fulfilments": "Livraisons",
-    "myAuctions": "Mes enchères"
+    "myAuctions": "Mes enchères",
+    "createAuction": "Créer une enchère"
   },
   "header": {
     "getPremium": "Obtenir Pro",

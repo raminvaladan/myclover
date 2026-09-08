@@ -130,7 +130,8 @@
     "games": "게임",
     "tournaments": "토너먼트",
     "fulfilments": "배송",
-    "myAuctions": "내 경매"
+    "myAuctions": "내 경매",
+    "createAuction": "경매 만들기"
   },
   "header": {
     "getPremium": "Pro 받기",

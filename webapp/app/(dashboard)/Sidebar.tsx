@@ -90,7 +90,18 @@ export default function Sidebar() {
           { key: 'tournaments', tkey: 'tournaments', icon: 'tournament.png', href: '/play/tournaments' },
           ...NAV.slice(7),
         ]
-      : NAV
+      : [...NAV] // a copy: the splice below must never reach the module-level constant
+    // Marketplace. "Create auction" sits directly under "Create Lottery" — the two ways a creator
+    // starts something here, side by side — and rides the same switch as My auctions below. Until
+    // 2026-09-08 nothing linked to `/create/auction` at all: the page existed, the API worked, and
+    // the only way to reach it was to type the address. A creator who has to guess a URL has been
+    // told the feature does not exist. The page itself sends non-creators to `/become-creator`, so
+    // the entry is safe to show to everybody the switch is open for.
+    if (auctionsOpen) {
+      const at = base.findIndex(i => i.key === 'create')
+      const entry: NavItem = { key: 'createAuction', tkey: 'createAuction', icon: 'create.png', href: '/create/auction' }
+      base.splice(at < 0 ? 0 : at + 1, 0, entry)
+    }
     // Both extras land directly above Support, in the order Deliveries then My auctions: they are
     // the two "something of yours is elsewhere on this site" entries, and Support stays last.
     const extras: NavItem[] = []

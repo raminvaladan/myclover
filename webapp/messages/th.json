@@ -130,7 +130,8 @@
     "games": "เกม",
     "tournaments": "ทัวร์นาเมนต์",
     "fulfilments": "การจัดส่ง",
-    "myAuctions": "การประมูลของฉัน"
+    "myAuctions": "การประมูลของฉัน",
+    "createAuction": "สร้างการประมูล"
   },
   "header": {
     "getPremium": "รับ Pro",

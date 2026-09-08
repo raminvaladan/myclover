@@ -130,7 +130,8 @@
     "games": "Oyunlar",
     "tournaments": "Turnuvalar",
     "fulfilments": "Teslimatlar",
-    "myAuctions": "Açık artırmalarım"
+    "myAuctions": "Açık artırmalarım",
+    "createAuction": "Açık artırma oluştur"
   },
   "header": {
     "getPremium": "Pro'ya geç",

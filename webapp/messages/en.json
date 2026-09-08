@@ -130,7 +130,8 @@
     "games": "Games",
     "tournaments": "Tournaments",
     "fulfilments": "Deliveries",
-    "myAuctions": "My auctions"
+    "myAuctions": "My auctions",
+    "createAuction": "Create Auction"
   },
   "header": {
     "getPremium": "Get Premium",

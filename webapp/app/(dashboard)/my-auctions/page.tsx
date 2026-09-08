@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import Link from 'next/link'
 import { localePrefix } from '@/i18n/config'
 import PageLoader from '@/components/PageLoader'
 import { coinLabel, type AuctionCard } from '@/lib/marketplace/auctions'
@@ -38,6 +39,7 @@ import {
 export default function MyAuctionsPage() {
   const t = useTranslations('auctions')
   const tc = useTranslations('common')
+  const tn = useTranslations('nav')
   const locale = useLocale()
   const lp = localePrefix(locale)
 
@@ -140,9 +142,23 @@ export default function MyAuctionsPage() {
       <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 .35rem' }}>
         {t('mine.title')}
       </h1>
-      <p style={{ fontSize: '.85rem', color: 'var(--text-secondary)', margin: '0 0 1.5rem' }}>
+      <p style={{ fontSize: '.85rem', color: 'var(--text-secondary)', margin: '0 0 1rem' }}>
         {t('mine.subtitle')}
       </p>
+      {/* The way to START one. This page is where the sidebar sends anybody interested in auctions,
+          so the door to listing an item belongs here as well as in the menu — a seller should not
+          have to learn that "my auctions" and "create one" live in different places. Unprefixed
+          route: it is a dashboard page, like `/create`. Non-creators are redirected there. */}
+      <Link
+        href="/create/auction"
+        style={{
+          display: 'inline-block', marginBottom: '1.5rem', textDecoration: 'none',
+          background: 'var(--accent)', color: '#fff', borderRadius: 10,
+          padding: '9px 16px', fontSize: 14, fontWeight: 600,
+        }}
+      >
+        + {tn('createAuction')}
+      </Link>
 
       {/* ── the search `/auctions` sent over, waiting to be named ──
           A card rather than a silent save: a bookmark with no name is a bookmark nobody can tell

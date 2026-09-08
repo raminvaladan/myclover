@@ -130,7 +130,8 @@
     "games": "Giochi",
     "tournaments": "Tornei",
     "fulfilments": "Consegne",
-    "myAuctions": "Le mie aste"
+    "myAuctions": "Le mie aste",
+    "createAuction": "Crea asta"
   },
   "header": {
     "getPremium": "Passa a Pro",

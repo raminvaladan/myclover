@@ -130,7 +130,8 @@
     "games": "بازی‌ها",
     "tournaments": "تورنمنت‌ها",
     "fulfilments": "ارسال‌ها",
-    "myAuctions": "مزایده‌های من"
+    "myAuctions": "مزایده‌های من",
+    "createAuction": "ساخت مزایده"
   },
   "header": {
     "getPremium": "تهیه اشتراک ویژه",

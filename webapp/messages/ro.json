@@ -130,7 +130,8 @@
     "games": "Jocuri",
     "tournaments": "Turnee",
     "fulfilments": "Livrări",
-    "myAuctions": "Licitațiile mele"
+    "myAuctions": "Licitațiile mele",
+    "createAuction": "Creează licitație"
   },
   "header": {
     "getPremium": "Treceți la Pro",

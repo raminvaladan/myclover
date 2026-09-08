@@ -130,7 +130,8 @@
     "games": "游戏",
     "tournaments": "锦标赛",
     "fulfilments": "配送",
-    "myAuctions": "我的竞拍"
+    "myAuctions": "我的竞拍",
+    "createAuction": "创建拍卖"
   },
   "header": {
     "getPremium": "获取 Pro",

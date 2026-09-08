@@ -130,7 +130,8 @@
     "games": "Jogos",
     "tournaments": "Torneios",
     "fulfilments": "Entregas",
-    "myAuctions": "Meus leilões"
+    "myAuctions": "Meus leilões",
+    "createAuction": "Criar leilão"
   },
   "header": {
     "getPremium": "Seja Pro",

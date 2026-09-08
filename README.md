@@ -1698,15 +1698,20 @@ delivered nothing, and stars alone cannot tell those two apart.
 who can actually receive the item buy a ticket for it, see the object they are entering for, and watch
 it draw into escrow with the delivery clock running. Operators can see all of it: what each escrow wallet
 owes and to whom, every delivery and the clock on it, and any payment parked waiting on a person.
-**What is still owed**: opening the auction, and sweeping the
+**What is still owed**: sweeping the
 platform's own commission out of the escrow wallets — the split it would need is now computed, but
 moving coin out of a wallet holding customer money is its own job and has deliberately not been built
 on the strength of a number being available. The auction has since been put under load: three storms against the deployed
 database — a hundred and eighty contending transactions on a single auction row, an anti‑snipe storm,
 and forty simultaneous races between an instant purchase and a bid — left the invariant that matters
-intact every time, with no deadlocks and nothing half‑written. **The auction surface still ships
-switched off** — not because anything is missing now, but because a money path nobody has yet run
-against a real wallet should not be opened to strangers on the strength of a passing test.
+intact every time, with no deadlocks and nothing half‑written. **The auction surface is open as of
+2026‑09‑08** (`auctions_enabled` in `platform_settings.marketplace_settings`), switched on by the
+operator with no auction and no bid yet on the books, so that the first capture against a real wallet
+is run by a person rather than discovered by a stranger. A creator reaches it from the sidebar —
+**Create Auction** sits under Create Lottery and **My auctions** above Support — and the admin's three
+rooms (auctions, escrows, disputes) are listed under **Marketplace** in the admin sidebar. Turning the
+switch off again hides the pages but does not stop the sweeper or the settlement: once somebody has
+bid, closing that auction and collecting that payment are obligations, not features.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
 what remains, and the traps each phase already paid for:
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).

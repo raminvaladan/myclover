@@ -130,7 +130,8 @@
     "games": "משחקים",
     "tournaments": "טורנירים",
     "fulfilments": "משלוחים",
-    "myAuctions": "המכירות שלי"
+    "myAuctions": "המכירות שלי",
+    "createAuction": "יצירת מכירה פומבית"
   },
   "header": {
     "getPremium": "קבלו פרו",

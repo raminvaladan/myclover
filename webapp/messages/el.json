@@ -130,7 +130,8 @@
     "games": "Παιχνίδια",
     "tournaments": "Τουρνουά",
     "fulfilments": "Παραδόσεις",
-    "myAuctions": "Οι δημοπρασίες μου"
+    "myAuctions": "Οι δημοπρασίες μου",
+    "createAuction": "Δημιουργία δημοπρασίας"
   },
   "header": {
     "getPremium": "Αποκτήστε Pro",

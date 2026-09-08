@@ -130,7 +130,8 @@
     "games": "Ігри",
     "tournaments": "Турніри",
     "fulfilments": "Доставки",
-    "myAuctions": "Мої аукціони"
+    "myAuctions": "Мої аукціони",
+    "createAuction": "Створити аукціон"
   },
   "header": {
     "getPremium": "Отримати Pro",

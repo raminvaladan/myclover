@@ -130,7 +130,8 @@
     "games": "Spiele",
     "tournaments": "Turniere",
     "fulfilments": "Lieferungen",
-    "myAuctions": "Meine Auktionen"
+    "myAuctions": "Meine Auktionen",
+    "createAuction": "Auktion erstellen"
   },
   "header": {
     "getPremium": "Pro holen",

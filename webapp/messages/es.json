@@ -130,7 +130,8 @@
     "games": "Juegos",
     "tournaments": "Torneos",
     "fulfilments": "Entregas",
-    "myAuctions": "Mis subastas"
+    "myAuctions": "Mis subastas",
+    "createAuction": "Crear subasta"
   },
   "header": {
     "getPremium": "Hazte Pro",
