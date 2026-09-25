@@ -360,7 +360,9 @@ own format, since one chain's rule says nothing about another's.
 ### Admin control panel (`/admin`)
 - **Dashboard** — users, volume, fees, prizes, trends
 - **Users** — roles, moderation, fund freeze, withdrawal locks, sessions, lottery packages
-- **Lotteries** — edit, pin, hide, force‑draw, cancel
+- **Lotteries** — edit (title, description, price, draw time and the **cover image**), pin, hide,
+  force‑draw, cancel. A cover set here goes through the same resize‑and‑store pipeline as the creator's
+  own upload, lands at the creator's path, and is audited with the image it replaced
 - **Draws** — monitor in‑flight draws, audit provably‑fair inputs, force‑reveal, retry payouts,
   retune the draw knobs
 - **Creators** — plan catalog, intake/invite policy, welcome bonus, and a **review desk** built
@@ -1193,6 +1195,13 @@ The plan, the phases and what is left are in
   authenticated API call answers `401` with an empty body while anonymous routes keep working.
   Token failures are logged at *Information* under `Microsoft.AspNetCore.Authentication` (set in
   `appsettings.json`), so a rejected token now leaves an `IDX…` line in the API log instead of nothing.
+- **Storage** — uploads (lottery covers, avatars, product photos, support attachments) sit on the
+  box's disk under `/opt/supabase/volumes/storage`, and the file backend keeps each file's content
+  type and cache policy in **extended attributes** (`user.supabase.*`), not in the database. A copy
+  that drops them (plain `scp`, or `tar`/`rsync` without `--xattrs`/`-X`) keeps every byte and turns
+  every download into a `500 ENODATA`. That is how the 2026‑09‑03 server move blanked every image
+  uploaded before it, until 2026‑09‑25, when the attributes were restored from
+  `storage.objects.metadata` after checking each file against its recorded MD5.
 - **Money** — the Go wallet service is the only component holding private keys; the API reaches it
   over an internal key, and on‑chain balances are the source of truth.
 - **Realtime** — two independent channels, one per tier. Supabase Realtime carries row changes
@@ -1708,18 +1717,22 @@ moving coin out of a wallet holding customer money is its own job and has delibe
 on the strength of a number being available. The auction has since been put under load: three storms against the deployed
 database — a hundred and eighty contending transactions on a single auction row, an anti‑snipe storm,
 and forty simultaneous races between an instant purchase and a bid — left the invariant that matters
-intact every time, with no deadlocks and nothing half‑written. **The auction surface is open as of
-2026‑09‑08** (`auctions_enabled` in `platform_settings.marketplace_settings`), switched on by the
-operator with no auction and no bid yet on the books, so that the first capture against a real wallet
-is run by a person rather than discovered by a stranger. The first real listing went up the same day.
-A creator reaches it from the sidebar —
-**Create Auction** sits under Create Lottery and **My auctions** above Support — and the admin's three
-rooms (auctions, escrows, disputes) are listed under **Marketplace** in the admin sidebar. *My auctions*
-opens with the seller's own listings — what the public sees under their name, so scheduled and live
-ones; an ended listing leaves that list when it stops taking bids, and a seller's history of sold and
-unsold items is a reader that does not exist yet — then the saved searches and the watchlist. Turning the
-switch off again hides the pages but does not stop the sweeper or the settlement: once somebody has
-bid, closing that auction and collecting that payment are obligations, not features.
+intact every time, with no deadlocks and nothing half‑written. **The auction surface is switched off
+again as of 2026‑09‑25** (`auctions_enabled` in `platform_settings.marketplace_settings`). It opened
+on 2026‑09‑08 with no auction and no bid on the books, so that the first capture against a real wallet
+would be run by a person rather than discovered by a stranger; the first real listing went up that day
+and ended unsold, and the operator closed the surface again with **zero bids, zero escrows and zero
+ledger rows** — the one moment switching it off costs nothing. While it is off, the two sidebar doors
+(**Create Auction** under Create Lottery, **My auctions** above Support) are not drawn, `/auctions`
+shows its empty state, and every auction route answers `404` to everybody except an admin, who keeps
+the surface for testing. Product‑prize lotteries run on their own switch (`products_enabled`) and are
+unaffected. The admin's three rooms (auctions, escrows, disputes) stay listed under **Marketplace** in
+the admin sidebar. *My auctions* opens with the seller's own listings — what the public sees under their
+name, so scheduled and live ones; an ended listing leaves that list when it stops taking bids, and a
+seller's history of sold and unsold items is a reader that does not exist yet — then the saved searches
+and the watchlist. Turning the switch off hides the pages but does not stop the sweeper or the
+settlement: once somebody has bid, closing that auction and collecting that payment are obligations,
+not features.
 The eighteen‑phase plan: [`docs/marketplace-plan.md`](docs/marketplace-plan.md); the current state,
 what remains, and the traps each phase already paid for:
 [`docs/marketplace-handoff.md`](docs/marketplace-handoff.md).

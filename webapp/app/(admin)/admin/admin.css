@@ -358,6 +358,24 @@ select.adm-input { cursor:pointer }
 .adm-linkbox { display:flex; gap:.5rem; align-items:center }
 .adm-linkbox .adm-input { font-size:.72rem }
 
+/* lottery Edit modal — cover image. One compact row, not a full-width preview: .adm-modal has no
+   scroll of its own (and must not get one — it would clip the popups other modals open), so a tall
+   field here would push Save off a laptop screen. The thumb is the cards' own 1.91:1. */
+.adm-cover-edit { display:flex; flex-wrap:wrap; align-items:center; gap:.8rem }
+.adm-cover-thumb {
+  width:152px; aspect-ratio:1.91 / 1; flex-shrink:0; border-radius:10px; overflow:hidden;
+  border:1px solid var(--bd); background:var(--iv2); display:flex; align-items:center; justify-content:center;
+  font-size:.72rem; color:var(--hint);
+}
+.adm-cover-thumb img { width:100%; height:100%; object-fit:cover; display:block }
+.adm-cover-side { flex:1; min-width:150px; display:flex; flex-direction:column; align-items:flex-start; gap:.35rem }
+.adm-cover-side small { font-size:.7rem; line-height:1.45; color:var(--hint); overflow-wrap:anywhere }
+.adm-cover-undo {
+  border:none; background:none; padding:0; font-family:inherit; font-size:.74rem; font-weight:600;
+  color:var(--gr2); text-decoration:underline; cursor:pointer;
+}
+.adm-cover-undo:disabled { opacity:.6; cursor:default }
+
 .adm-actbar-l.danger { color:var(--err) }
 .adm-statusline { font-size:.84rem; color:var(--muted); margin-bottom:.9rem; line-height:1.6 }
 .adm-statusline b { color:var(--txt); font-weight:600 }

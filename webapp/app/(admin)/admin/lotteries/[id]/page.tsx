@@ -76,6 +76,7 @@ export default async function AdminLotteryDetail({ params }: { params: Promise<{
         ticketPriceUsdt={d.ticketPriceUsdt}
         endsAt={d.endsAt}
         timezone={d.timezone}
+        coverImage={d.coverImage}
         pinned={d.pinned}
         hidden={d.hidden}
         status={d.status}
